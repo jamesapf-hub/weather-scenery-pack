@@ -34,7 +34,10 @@ views:
             ha-card::before {
               content: "";
               position: absolute;
-              top: 36px; left: 132px; width: 56px; height: 56px;
+              {% set mp = state_attr('sensor.weather_panel_lunar_day', 'moon_arc_progress') | float(0.4) %}
+              left: {{ (68 + 336 * mp) | round(1) }}px;
+              top: {{ (106 - 68 * (1 - 4 * ((mp - 0.5) * (mp - 0.5)))) | round(1) }}px;
+              width: 56px; height: 56px;
               background: url('/local/weather_scenes/moons/daily/{{ states("sensor.weather_panel_lunar_day") }}.svg') center/contain no-repeat;
               filter: drop-shadow(0 0 14px rgba(210, 232, 255, 0.88));
               pointer-events: none; z-index: 1;
@@ -47,8 +50,9 @@ views:
               pointer-events: none; z-index: 1;
               {% set p = ((az - 90) / 180) %}
               {% set p = 0.0 if p < 0.0 else (1.0 if p > 1.0 else p) %}
+              {% set es = [0.25, [1.0, elev / 60] | min] | max %}
               left: {{ (48 + 276 * p) | round(1) }}px;
-              top: {{ (44 - 36 * (1 - 4 * ((p - 0.5) * (p - 0.5)))) | round(1) }}px;
+              top: {{ (62 - 36 * es * (1 - 4 * ((p - 0.5) * (p - 0.5)))) | round(1) }}px;
             }
             {% endif %}
             {% if 'event_' not in sc %}
@@ -112,6 +116,79 @@ views:
                     14% { opacity: 0.78; background-position: -220px 65px, 0 0; }
                     15%, 100% { opacity: 0.75; background-position: 900px -200px, 0 0; }
                   }
+            - type: conditional
+              conditions:
+                - condition: state
+                  entity: binary_sensor.weather_panel_fireworks
+                  state: "on"
+              card:
+                type: custom:mushroom-template-card
+                primary: ""
+                secondary: ""
+                icon: ""
+                tap_action:
+                  action: none
+                card_mod:
+                  style: |
+                    ha-card {
+                      position: fixed !important; inset: 0 !important;
+                      height: 100vh !important; width: 100vw !important;
+                      background: transparent !important; border: none !important;
+                      box-shadow: none !important; pointer-events: none !important; z-index: 2 !important;
+                    }
+                    ha-card > * { display: none !important; }
+                    ha-card::before {
+                      content: ""; position: absolute; width: 112px; height: 112px; pointer-events: none;
+                      background: center / contain no-repeat;
+                      animation: fwBurstPrimary 7.3s ease-out infinite;
+                    }
+                    ha-card::after {
+                      content: ""; position: absolute; width: 96px; height: 96px; pointer-events: none;
+                      background: center / contain no-repeat;
+                      animation: fwBurstSecondary 11.1s ease-out 2.4s infinite;
+                    }
+                    @keyframes fwBurstPrimary {
+                      0%, 2% {
+                        top: 18%; left: 22%; opacity: 0; transform: translate(-50%, -50%) scale(0.14);
+                        background-image: url('/local/weather_scenes/effects/firework_gold_willow.svg');
+                      }
+                      8% { opacity: 1; transform: translate(-50%, -50%) scale(0.95); }
+                      20% { top: 21%; left: 22%; opacity: 0.9; transform: translate(-50%, -44%) scale(1.1); }
+                      26%, 32% {
+                        top: 22%; left: 76%; opacity: 0; transform: translate(-50%, -50%) scale(0.14);
+                        background-image: url('/local/weather_scenes/effects/firework_cyan_chrysanthemum.svg');
+                      }
+                      38% { opacity: 1; transform: translate(-50%, -50%) scale(0.92); }
+                      50% { top: 25%; left: 76%; opacity: 0.9; transform: translate(-50%, -44%) scale(1.08); }
+                      56%, 62% {
+                        top: 15%; left: 54%; opacity: 0; transform: translate(-50%, -50%) scale(0.14);
+                        background-image: url('/local/weather_scenes/effects/firework_crimson_peony.svg');
+                      }
+                      68% { opacity: 1; transform: translate(-50%, -50%) scale(0.96); }
+                      82% { top: 18%; left: 54%; opacity: 0.9; transform: translate(-50%, -44%) scale(1.12); }
+                      92%, 100% { opacity: 0; transform: translate(-50%, -36%) scale(1.18); }
+                    }
+                    @keyframes fwBurstSecondary {
+                      0%, 4% {
+                        top: 28%; left: 68%; opacity: 0; transform: translate(-50%, -50%) scale(0.14);
+                        background-image: url('/local/weather_scenes/effects/firework_emerald_palm.svg');
+                      }
+                      11% { opacity: 1; transform: translate(-50%, -50%) scale(0.94); }
+                      23% { top: 31%; left: 68%; opacity: 0.88; transform: translate(-50%, -44%) scale(1.1); }
+                      30%, 36% {
+                        top: 16%; left: 36%; opacity: 0; transform: translate(-50%, -50%) scale(0.14);
+                        background-image: url('/local/weather_scenes/effects/firework_amber_ring.svg');
+                      }
+                      42% { opacity: 1; transform: translate(-50%, -50%) scale(0.94); }
+                      55% { top: 19%; left: 36%; opacity: 0.88; transform: translate(-50%, -44%) scale(1.08); }
+                      62%, 68% {
+                        top: 25%; left: 18%; opacity: 0; transform: translate(-50%, -50%) scale(0.14);
+                        background-image: url('/local/weather_scenes/effects/firework_blue_starburst.svg');
+                      }
+                      74% { opacity: 1; transform: translate(-50%, -50%) scale(0.96); }
+                      88% { top: 28%; left: 18%; opacity: 0.88; transform: translate(-50%, -44%) scale(1.1); }
+                      96%, 100% { opacity: 0; transform: translate(-50%, -36%) scale(1.16); }
+                    }
             - type: custom:mushroom-template-card
               primary: "{{ state_attr('weather.home', 'temperature') | round(0) }}°"
               secondary: "{{ states('weather.home') | replace('partlycloudy', 'Partly Cloudy') | title }} · {{ now().strftime('%a, %-d %b') }}"

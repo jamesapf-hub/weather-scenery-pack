@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <defs>
+    <radialGradient id="fwCyanGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.72"/>
+      <stop offset="45%" stop-color="#06b6d4" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="fwCyanBlur" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="1.5"/>
+    </filter>
+  </defs>
+  <circle cx="90" cy="90" r="76" fill="url(#fwCyanGlow)"/>
+  <g stroke-linecap="round">
+    <line x1="90" y1="90" x2="90" y2="20" stroke="#e0f2fe" stroke-width="2"/>
+    <line x1="90" y1="90" x2="117" y2="26" stroke="#38bdf8" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="139" y2="41" stroke="#06b6d4" stroke-width="2"/>
+    <line x1="90" y1="90" x2="154" y2="63" stroke="#38bdf8" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="160" y2="90" stroke="#e0f2fe" stroke-width="2"/>
+    <line x1="90" y1="90" x2="154" y2="117" stroke="#38bdf8" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="139" y2="139" stroke="#06b6d4" stroke-width="2"/>
+    <line x1="90" y1="90" x2="117" y2="154" stroke="#38bdf8" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="90" y2="160" stroke="#e0f2fe" stroke-width="2"/>
+    <line x1="90" y1="90" x2="63" y2="154" stroke="#38bdf8" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="41" y2="139" stroke="#06b6d4" stroke-width="2"/>
+    <line x1="90" y1="90" x2="26" y2="117" stroke="#38bdf8" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="20" y2="90" stroke="#e0f2fe" stroke-width="2"/>
+    <line x1="90" y1="90" x2="26" y2="63" stroke="#38bdf8" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="41" y2="41" stroke="#06b6d4" stroke-width="2"/>
+    <line x1="90" y1="90" x2="63" y2="26" stroke="#38bdf8" stroke-width="1.8"/>
+  </g>
+  <g fill="#e0f2fe">
+    <circle cx="90" cy="14" r="2.1"/>
+    <circle cx="144" cy="36" r="2"/>
+    <circle cx="166" cy="90" r="2.1"/>
+    <circle cx="144" cy="144" r="2"/>
+    <circle cx="90" cy="166" r="2.1"/>
+    <circle cx="36" cy="144" r="2"/>
+    <circle cx="14" cy="90" r="2.1"/>
+    <circle cx="36" cy="36" r="2"/>
+  </g>
+  <path d="M 134 56 Q 134 61 139 61 Q 134 61 134 66 Q 134 61 129 61 Q 134 61 134 56 Z" fill="#e0f2fe"/>
+  <path d="M 52 46 Q 52 50 56 50 Q 52 50 52 54 Q 52 50 48 50 Q 52 50 52 46 Z" fill="#38bdf8"/>
+  <circle cx="90" cy="90" r="5.5" fill="#e0f2fe" filter="url(#fwCyanBlur)"/>
+</svg>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260">
+  <defs>
+    <linearGradient id="rbFade" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="28%" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="72%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.88"/>
+    </linearGradient>
+    <mask id="rbMask">
+      <rect width="480" height="260" fill="url(#rbFade)"/>
+    </mask>
+    <filter id="rbBlur" x="-5%" y="-5%" width="110%" height="110%">
+      <feGaussianBlur stdDeviation="2.4"/>
+    </filter>
+  </defs>
+  <g mask="url(#rbMask)" filter="url(#rbBlur)" fill="none" stroke-linecap="round" opacity="0.34">
+    <path d="M 30 250 A 210 185 0 0 1 450 250" stroke="#ef4444" stroke-width="5.5"/>
+    <path d="M 35 250 A 205 180 0 0 1 445 250" stroke="#f97316" stroke-width="5.5"/>
+    <path d="M 40 250 A 200 175 0 0 1 440 250" stroke="#eab308" stroke-width="5.5"/>
+    <path d="M 45 250 A 195 170 0 0 1 435 250" stroke="#22c55e" stroke-width="5.5"/>
+    <path d="M 50 250 A 190 165 0 0 1 430 250" stroke="#06b6d4" stroke-width="5.5"/>
+    <path d="M 55 250 A 185 160 0 0 1 425 250" stroke="#3b82f6" stroke-width="5.5"/>
+    <path d="M 60 250 A 180 155 0 0 1 420 250" stroke="#8b5cf6" stroke-width="5"/>
+  </g>
+</svg>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240">
+  <defs>
+    <linearGradient id="auGreen" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0"/>
+      <stop offset="35%" stop-color="#34d399" stop-opacity="0.58"/>
+      <stop offset="75%" stop-color="#2dd4bf" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="auTeal" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0"/>
+      <stop offset="40%" stop-color="#2dd4bf" stop-opacity="0.5"/>
+      <stop offset="85%" stop-color="#38bdf8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="auBlur" x="-10%" y="-15%" width="120%" height="130%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+  </defs>
+  <g filter="url(#auBlur)">
+    <path d="M -20 156 Q 75 96, 165 138 T 350 112 T 500 132 L 500 22 L -20 22 Z" fill="url(#auGreen)" opacity="0.82"/>
+    <path d="M 10 176 Q 115 118, 225 148 T 410 120 L 490 144 L 490 36 L 10 36 Z" fill="url(#auTeal)" opacity="0.72"/>
+  </g>
+</svg>

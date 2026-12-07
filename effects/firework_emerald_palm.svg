@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <defs>
+    <radialGradient id="fwEmeraldGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#d1fae5" stop-opacity="0.72"/>
+      <stop offset="45%" stop-color="#10b981" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="fwEmeraldBlur" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="1.6"/>
+    </filter>
+  </defs>
+  <circle cx="90" cy="90" r="76" fill="url(#fwEmeraldGlow)"/>
+  <g stroke-linecap="round" fill="none">
+    <path d="M 90 90 Q 92 54, 98 22" stroke="#d1fae5" stroke-width="2.4"/>
+    <path d="M 90 90 Q 116 64, 144 48" stroke="#34d399" stroke-width="2.4"/>
+    <path d="M 90 90 Q 126 88, 158 104" stroke="#10b981" stroke-width="2.4"/>
+    <path d="M 90 90 Q 112 118, 122 152" stroke="#34d399" stroke-width="2.3"/>
+    <path d="M 90 90 Q 82 122, 68 154" stroke="#d1fae5" stroke-width="2.4"/>
+    <path d="M 90 90 Q 54 102, 24 120" stroke="#10b981" stroke-width="2.4"/>
+    <path d="M 90 90 Q 52 72, 24 64" stroke="#34d399" stroke-width="2.4"/>
+    <path d="M 90 90 Q 70 54, 58 26" stroke="#d1fae5" stroke-width="2.3"/>
+  </g>
+  <g fill="#d1fae5">
+    <circle cx="98" cy="18" r="2.3"/>
+    <circle cx="148" cy="46" r="2.3"/>
+    <circle cx="163" cy="107" r="2.3"/>
+    <circle cx="124" cy="157" r="2.2"/>
+    <circle cx="65" cy="158" r="2.3"/>
+    <circle cx="19" cy="122" r="2.3"/>
+    <circle cx="19" cy="62" r="2.3"/>
+    <circle cx="56" cy="22" r="2.2"/>
+  </g>
+  <path d="M 122 68 Q 122 72 126 72 Q 122 72 122 76 Q 122 72 118 72 Q 122 72 122 68 Z" fill="#d1fae5"/>
+  <path d="M 52 84 Q 52 88 56 88 Q 52 88 52 92 Q 52 88 48 88 Q 52 88 52 84 Z" fill="#34d399"/>
+  <circle cx="90" cy="90" r="6" fill="#d1fae5" filter="url(#fwEmeraldBlur)"/>
+</svg>

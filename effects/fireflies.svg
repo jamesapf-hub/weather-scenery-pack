@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+  <defs>
+    <filter id="ffGlow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="2.6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <g filter="url(#ffGlow)">
+    <circle cx="48" cy="272" r="2.2" fill="#fef08a" opacity="0.92"/>
+    <circle cx="96" cy="296" r="1.8" fill="#fbbf24" opacity="0.84"/>
+    <circle cx="134" cy="256" r="2.1" fill="#fef08a" opacity="0.88"/>
+    <circle cx="172" cy="342" r="1.9" fill="#fde047" opacity="0.82"/>
+    <circle cx="224" cy="368" r="2.3" fill="#fef08a" opacity="0.9"/>
+    <circle cx="278" cy="352" r="1.8" fill="#fbbf24" opacity="0.85"/>
+    <circle cx="326" cy="322" r="2.2" fill="#fef08a" opacity="0.92"/>
+    <circle cx="372" cy="288" r="1.9" fill="#fde047" opacity="0.84"/>
+    <circle cx="418" cy="312" r="2.3" fill="#fef08a" opacity="0.9"/>
+    <circle cx="446" cy="264" r="1.8" fill="#fbbf24" opacity="0.86"/>
+    <circle cx="72" cy="388" r="2" fill="#fde047" opacity="0.82"/>
+    <circle cx="402" cy="398" r="2.1" fill="#fef08a" opacity="0.88"/>
+  </g>
+</svg>

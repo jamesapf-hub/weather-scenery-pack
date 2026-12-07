@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <defs>
+    <radialGradient id="fwCrimsonGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe4e6" stop-opacity="0.72"/>
+      <stop offset="45%" stop-color="#ef4444" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="fwCrimsonBlur" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="1.6"/>
+    </filter>
+  </defs>
+  <circle cx="90" cy="90" r="76" fill="url(#fwCrimsonGlow)"/>
+  <g stroke-linecap="round">
+    <line x1="90" y1="90" x2="90" y2="28" stroke="#ffe4e6" stroke-width="2.1"/>
+    <line x1="90" y1="90" x2="122" y2="36" stroke="#fb7185" stroke-width="2"/>
+    <line x1="90" y1="90" x2="144" y2="58" stroke="#ef4444" stroke-width="2"/>
+    <line x1="90" y1="90" x2="152" y2="90" stroke="#ffe4e6" stroke-width="2.1"/>
+    <line x1="90" y1="90" x2="144" y2="122" stroke="#fb7185" stroke-width="2"/>
+    <line x1="90" y1="90" x2="122" y2="144" stroke="#ef4444" stroke-width="2"/>
+    <line x1="90" y1="90" x2="90" y2="152" stroke="#ffe4e6" stroke-width="2.1"/>
+    <line x1="90" y1="90" x2="58" y2="144" stroke="#fb7185" stroke-width="2"/>
+    <line x1="90" y1="90" x2="36" y2="122" stroke="#ef4444" stroke-width="2"/>
+    <line x1="90" y1="90" x2="28" y2="90" stroke="#ffe4e6" stroke-width="2.1"/>
+    <line x1="90" y1="90" x2="36" y2="58" stroke="#fb7185" stroke-width="2"/>
+    <line x1="90" y1="90" x2="58" y2="36" stroke="#ef4444" stroke-width="2"/>
+  </g>
+  <g fill="#ffe4e6">
+    <circle cx="90" cy="20" r="2.4"/>
+    <circle cx="126" cy="30" r="2.2"/>
+    <circle cx="151" cy="55" r="2.2"/>
+    <circle cx="160" cy="90" r="2.4"/>
+    <circle cx="151" cy="125" r="2.2"/>
+    <circle cx="126" cy="150" r="2.2"/>
+    <circle cx="90" cy="160" r="2.4"/>
+    <circle cx="54" cy="150" r="2.2"/>
+    <circle cx="29" cy="125" r="2.2"/>
+    <circle cx="20" cy="90" r="2.4"/>
+    <circle cx="29" cy="55" r="2.2"/>
+    <circle cx="54" cy="30" r="2.2"/>
+  </g>
+  <path d="M 106 38 Q 106 42 110 42 Q 106 42 106 46 Q 106 42 102 42 Q 106 42 106 38 Z" fill="#ffe4e6"/>
+  <path d="M 46 106 Q 46 110 50 110 Q 46 110 46 114 Q 46 110 42 110 Q 46 110 46 106 Z" fill="#fb7185"/>
+  <circle cx="90" cy="90" r="6" fill="#ffe4e6" filter="url(#fwCrimsonBlur)"/>
+</svg>

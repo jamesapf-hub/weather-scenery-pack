@@ -1,0 +1,19 @@
+# Minimal Lovelace Dashboard using custom:weather-scenery-card (Recommended)
+# Copy dist/weather-scenery-card.js (or install via HACS) and copy scenes/, celestial/, moons/, trees/, effects/ to /config/www/weather_scenes/
+kiosk_mode:
+  hide_header: true
+  hide_sidebar: true
+views:
+  - title: Home
+    path: home
+    panel: true
+    theme: Panel Dark
+    cards:
+      - type: custom:weather-scenery-card
+        weather_entity: weather.home
+        sun_entity: sun.sun
+        # aurora_entity: sensor.aurora_kp
+        hemisphere: north         # north | south
+        aspect_ratio: 1:1         # 1:1 | 16:9 | 9:16 | fill
+        asset_base: /local/weather_scenes
+        show_hud: true

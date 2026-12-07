@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <defs>
+    <radialGradient id="fwAmberGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="45%" stop-color="#f97316" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="fwAmberBlur" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="1.5"/>
+    </filter>
+  </defs>
+  <circle cx="90" cy="90" r="76" fill="url(#fwAmberGlow)"/>
+  <g stroke-linecap="round">
+    <line x1="90" y1="90" x2="90" y2="54" stroke="#ffffff" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="115" y2="65" stroke="#fde047" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="126" y2="90" stroke="#ffffff" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="115" y2="115" stroke="#fde047" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="90" y2="126" stroke="#ffffff" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="65" y2="115" stroke="#fde047" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="54" y2="90" stroke="#ffffff" stroke-width="1.8"/>
+    <line x1="90" y1="90" x2="65" y2="65" stroke="#fde047" stroke-width="1.8"/>
+  </g>
+  <g fill="#f97316">
+    <circle cx="90" cy="24" r="2.6"/>
+    <circle cx="123" cy="33" r="2.4"/>
+    <circle cx="147" cy="57" r="2.6"/>
+    <circle cx="156" cy="90" r="2.6"/>
+    <circle cx="147" cy="123" r="2.6"/>
+    <circle cx="123" cy="147" r="2.4"/>
+    <circle cx="90" cy="156" r="2.6"/>
+    <circle cx="57" cy="147" r="2.4"/>
+    <circle cx="33" cy="123" r="2.6"/>
+    <circle cx="24" cy="90" r="2.6"/>
+    <circle cx="33" cy="57" r="2.6"/>
+    <circle cx="57" cy="33" r="2.4"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="107" cy="26" r="1.8"/>
+    <circle cx="137" cy="43" r="1.8"/>
+    <circle cx="154" cy="73" r="1.8"/>
+    <circle cx="154" cy="107" r="1.8"/>
+    <circle cx="137" cy="137" r="1.8"/>
+    <circle cx="107" cy="154" r="1.8"/>
+    <circle cx="73" cy="154" r="1.8"/>
+    <circle cx="43" cy="137" r="1.8"/>
+    <circle cx="26" cy="107" r="1.8"/>
+    <circle cx="26" cy="73" r="1.8"/>
+    <circle cx="43" cy="43" r="1.8"/>
+    <circle cx="73" cy="26" r="1.8"/>
+  </g>
+  <circle cx="90" cy="90" r="5.5" fill="#fde047" filter="url(#fwAmberBlur)"/>
+</svg>

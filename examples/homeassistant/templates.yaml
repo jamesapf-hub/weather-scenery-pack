@@ -14,9 +14,7 @@
       {% set dawn = (-6 <= elev <= 8) and rising %}
       {% set dusk = (-6 <= elev <= 8) and not rising %}
       {% set cond = states('weather.home') %}
-      {% if (m == 12 and d == 31 and h >= 18) or (m == 1 and d == 1) or (m == 11 and d == 5 and h >= 17) %}
-        /local/weather_scenes/event_newyear.jpg
-      {% elif m == 12 and d in [24, 25] %}
+      {% if m == 12 and d in [24, 25] %}
         /local/weather_scenes/event_christmas.jpg
       {% elif m == 10 and 28 <= d <= 31 and night %}
         /local/weather_scenes/event_halloween.jpg
@@ -50,6 +48,10 @@
         {% set syn = 2551442.861 %}
         {% set age = ((as_timestamp(now()) - 947182440) % syn) / 86400 %}
         {{ ((1 - cos(2 * pi * age / 29.53058867)) / 2 * 100) | round(1) }}
+      moon_arc_progress: >-
+        {% set h = now().hour + now().minute / 60 %}
+        {% set shifted = (h - 18) if h >= 18 else (h + 6) %}
+        {{ ([0.0, [1.0, shifted / 12] | min] | max) | round(3) }}
 
   - name: Weather Panel Tree
     unique_id: weather_panel_tree
@@ -132,3 +134,35 @@
       device_class: cold
       state: >-
         {{ state_attr('sensor.weather_panel_forecast_meta', 'frost_warning') | bool(false) }}
+
+    - name: Weather Panel Storm
+      unique_id: weather_panel_storm
+      icon: mdi:weather-lightning
+      state: >-
+        {{ states('weather.home') in ['lightning', 'lightning-rainy'] }}
+
+    - name: Weather Panel Fireworks
+      unique_id: weather_panel_fireworks
+      icon: mdi:firework
+      state: >-
+        {% set m = now().month %}
+        {% set d = now().day %}
+        {% set h = now().hour %}
+        {% set elev = state_attr('sun.sun', 'elevation') | float(-15) %}
+        {% set is_nye = (m == 12 and d == 31 and h >= 18) or (m == 1 and d == 1 and (h < 3 or h >= 18)) %}
+        {% set is_july4 = (m == 7 and d == 4 and h >= 19) or (m == 7 and d == 5 and h < 2) %}
+        {% set is_nov5 = (m == 11 and d == 5 and h >= 17) or (m == 11 and d == 6 and h < 1) %}
+        {{ elev < 2 and (is_nye or is_july4 or is_nov5) }}
+      attributes:
+        event_name: >-
+          {% set m = now().month %}
+          {% set d = now().day %}
+          {% if (m == 12 and d == 31) or (m == 1 and d == 1) %}
+            New Year's Eve
+          {% elif (m == 7 and d in [4, 5]) %}
+            July 4th
+          {% elif (m == 11 and d in [5, 6]) %}
+            November 5th
+          {% else %}
+            none
+          {% endif %}

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+  <defs>
+    <filter id="hlGlow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="1.8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <g filter="url(#hlGlow)">
+    <circle cx="154" cy="316" r="1.5" fill="#fde68a" opacity="0.9"/>
+    <circle cx="160" cy="318" r="1.1" fill="#f59e0b" opacity="0.82"/>
+    <circle cx="188" cy="336" r="1.4" fill="#fde68a" opacity="0.86"/>
+    <circle cx="204" cy="330" r="1.2" fill="#fbbf24" opacity="0.8"/>
+    <circle cx="348" cy="312" r="1.6" fill="#fde68a" opacity="0.92"/>
+    <circle cx="356" cy="314" r="1.1" fill="#f59e0b" opacity="0.85"/>
+    <circle cx="384" cy="326" r="1.4" fill="#fde68a" opacity="0.88"/>
+    <circle cx="408" cy="342" r="1.5" fill="#fbbf24" opacity="0.86"/>
+    <circle cx="416" cy="340" r="1.1" fill="#fde68a" opacity="0.82"/>
+  </g>
+</svg>
