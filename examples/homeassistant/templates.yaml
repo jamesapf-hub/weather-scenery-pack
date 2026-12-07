@@ -28,18 +28,10 @@
         /local/weather_scenes/day_dawn.jpg
       {% elif dusk %}
         /local/weather_scenes/day_dusk.jpg
-      {% elif cond in ['cloudy', 'windy', 'windy-variant', 'fog'] %}
-        {{ '/local/weather_scenes/night_cloudy.jpg' if night else '/local/weather_scenes/day_cloudy.jpg' }}
-      {% elif cond == 'partlycloudy' %}
-        {{ '/local/weather_scenes/night_cloudy.jpg' if night else '/local/weather_scenes/day_partlycloudy.jpg' }}
+      {% elif night %}
+        /local/weather_scenes/night_clear.jpg
       {% else %}
-        {% if night %}
-          /local/weather_scenes/night_clear.jpg
-        {% elif (m == 9 and d >= 22) or m in [10, 11] %}
-          /local/weather_scenes/season_autumn.jpg
-        {% else %}
-          /local/weather_scenes/day_sunny.jpg
-        {% endif %}
+        /local/weather_scenes/day_sunny.jpg
       {% endif %}
 
   - name: Weather Panel Lunar Day
@@ -83,3 +75,60 @@
       {% else %}
         /local/weather_scenes/trees/autumn_late.svg
       {% endif %}
+
+- trigger:
+    - trigger: time_pattern
+      minutes: '/30'
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: event_template_reloaded
+  action:
+    - action: weather.get_forecasts
+      target:
+        entity_id: weather.home
+      data:
+        type: hourly
+      response_variable: hourly_fc
+  sensor:
+    - name: Weather Panel Forecast Meta
+      unique_id: weather_panel_forecast_meta
+      icon: mdi:weather-pouring
+      state: >-
+        {% set fc = hourly_fc['weather.home'].forecast | default([]) %}
+        {% set cond = states('weather.home') %}
+        {% set p = (fc[0].precipitation | default(0) | float(0)) if fc | length > 0 else 0.0 %}
+        {% if cond in ['pouring', 'lightning-rainy', 'hail'] or (cond in ['rainy', 'lightning', 'snowy', 'snowy-rainy'] and p >= 2.5) %}
+          heavy
+        {% elif cond in ['rainy', 'lightning', 'snowy', 'snowy-rainy'] and p >= 0.6 %}
+          moderate
+        {% elif cond in ['rainy', 'lightning', 'snowy', 'snowy-rainy'] %}
+          light
+        {% else %}
+          none
+        {% endif %}
+      attributes:
+        precip_mm_h: >-
+          {% set fc = hourly_fc['weather.home'].forecast | default([]) %}
+          {{ (fc[0].precipitation | default(0) | float(0)) | round(2) if fc | length > 0 else 0.0 }}
+        overnight_min_temp: >-
+          {% set fc = hourly_fc['weather.home'].forecast | default([]) %}
+          {% set slice = fc[:12] %}
+          {% if slice | length > 0 %}
+            {{ (slice | map(attribute='temperature') | map('float', 10) | list | min) | round(1) }}
+          {% else %}
+            {{ state_attr('weather.home', 'temperature') | float(10) | round(1) }}
+          {% endif %}
+        frost_warning: >-
+          {% set fc = hourly_fc['weather.home'].forecast | default([]) %}
+          {% set slice = fc[:12] %}
+          {% set cur_t = state_attr('weather.home', 'temperature') | float(10) %}
+          {% set min_t = (slice | map(attribute='temperature') | map('float', 10) | list | min) if slice | length > 0 else cur_t %}
+          {{ cur_t <= 1.0 or min_t <= 0.5 }}
+
+- binary_sensor:
+    - name: Weather Panel Frost Warning
+      unique_id: weather_panel_frost_warning
+      device_class: cold
+      state: >-
+        {{ state_attr('sensor.weather_panel_forecast_meta', 'frost_warning') | bool(false) }}

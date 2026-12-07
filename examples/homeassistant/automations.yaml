@@ -1,0 +1,49 @@
+# Optional warm ambient white balance automation synchronized with sun elevation.
+# Create an input_boolean helper (`input_boolean.ambient_warmth`) and swap `light.lounge_light` with your tunable bulb.
+- id: warm_ambient_lighting_link
+  alias: Warm Ambient Lighting Link
+  description: Shifts white bulb warmth across day (3200K), dusk (2500K), and late night (2200K) when in color_temp mode.
+  triggers:
+    - trigger: state
+      entity_id: light.lounge_light
+      from: ['off', 'unavailable']
+      to: 'on'
+      id: turn_on
+    - trigger: numeric_state
+      entity_id: sun.sun
+      attribute: elevation
+      below: 6
+      id: dusk
+    - trigger: time
+      at: '22:00:00'
+      id: late
+  conditions:
+    - condition: state
+      entity_id: input_boolean.ambient_warmth
+      state: 'on'
+    - condition: state
+      entity_id: light.lounge_light
+      state: 'on'
+    - condition: template
+      value_template: "{{ state_attr('light.lounge_light', 'color_mode') == 'color_temp' }}"
+  actions:
+    - if:
+        - condition: template
+          value_template: "{{ trigger.id == 'turn_on' }}"
+      then:
+        - delay: '00:00:02'
+    - action: light.turn_on
+      target:
+        entity_id: light.lounge_light
+      data:
+        color_temp_kelvin: >-
+          {% set elev = state_attr('sun.sun', 'elevation') | float(0) %}
+          {% if now().hour >= 22 %}
+            2200
+          {% elif elev <= 6 %}
+            2500
+          {% else %}
+            3200
+          {% endif %}
+        transition: "{{ 3 if trigger.id == 'turn_on' else 30 }}"
+  mode: restart

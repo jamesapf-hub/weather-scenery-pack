@@ -64,11 +64,82 @@ views:
           type: vertical-stack
           cards:
             - type: custom:mushroom-template-card
+              primary: ""
+              secondary: ""
+              icon: ""
+              tap_action:
+                action: none
+              card_mod:
+                style: |
+                  {% set sc = states('sensor.weather_panel_scene') %}
+                  {% set cond = states('weather.home') %}
+                  {% set cov = state_attr('weather.home', 'cloud_coverage') | float(0) %}
+                  {% set elev = state_attr('sun.sun', 'elevation') | float(-15) %}
+                  {% set night = elev < -6 or 'night_' in sc %}
+                  ha-card {
+                    position: fixed !important; inset: 0 !important;
+                    height: 100vh !important; width: 100vw !important;
+                    background: transparent !important; border: none !important;
+                    box-shadow: none !important; pointer-events: none !important; z-index: 2 !important;
+                  }
+                  ha-card > * { display: none !important; }
+                  {% if cov >= 15 and 'event_' not in sc and cond not in ['rainy', 'pouring', 'lightning', 'lightning-rainy', 'snowy'] %}
+                  ha-card::before {
+                    content: ""; position: absolute; inset: 0; pointer-events: none;
+                    background-image: url('/local/weather_scenes/effects/clouds_far.svg'), url('/local/weather_scenes/effects/clouds_near.svg');
+                    background-size: 480px 240px, 480px 240px;
+                    background-repeat: repeat-x, repeat-x;
+                    opacity: {{ 0.28 if cov < 36 else (0.58 if cov < 71 else 0.88) }};
+                    {% if night %} filter: brightness(0.46) saturate(1.15) hue-rotate(8deg); {% endif %}
+                    animation: cloudsDrift 64s linear infinite;
+                  }
+                  {% endif %}
+                  {% if night and cov < 45 and cond not in ['rainy', 'pouring', 'lightning', 'lightning-rainy', 'snowy', 'snowy-rainy', 'hail', 'fog'] %}
+                  ha-card::after {
+                    content: ""; position: absolute; top: 0; left: 0; width: 480px; height: 220px; pointer-events: none;
+                    background-image: url('/local/weather_scenes/effects/shooting_star.svg'), url('/local/weather_scenes/effects/stars_twinkle.svg');
+                    background-repeat: no-repeat, no-repeat;
+                    animation: starTwinkleShoot 24s linear infinite;
+                  }
+                  {% endif %}
+                  @keyframes cloudsDrift {
+                    0% { background-position: 0 8px, -160px 26px; }
+                    100% { background-position: 480px 8px, 800px 26px; }
+                  }
+                  @keyframes starTwinkleShoot {
+                    0% { opacity: 0.72; background-position: 240px -70px, 0 0; }
+                    8% { opacity: 1.0; background-position: 0 0, 0 0; }
+                    14% { opacity: 0.78; background-position: -220px 65px, 0 0; }
+                    15%, 100% { opacity: 0.75; background-position: 900px -200px, 0 0; }
+                  }
+            - type: custom:mushroom-template-card
               primary: "{{ state_attr('weather.home', 'temperature') | round(0) }}°"
               secondary: "{{ states('weather.home') | replace('partlycloudy', 'Partly Cloudy') | title }} · {{ now().strftime('%a, %-d %b') }}"
               layout: vertical
               tap_action:
                 action: none
+            - type: conditional
+              conditions:
+                - condition: state
+                  entity: binary_sensor.weather_panel_frost_warning
+                  state: "on"
+              card:
+                type: custom:mushroom-template-card
+                primary: "❄ Frost · {{ state_attr('sensor.weather_panel_forecast_meta', 'overnight_min_temp') | float(0) | round(0) }}°"
+                secondary: ""
+                icon: ""
+                layout: vertical
+                tap_action:
+                  action: none
+                card_mod:
+                  style: |
+                    ha-card {
+                      position: fixed !important; top: 232px !important; left: 50% !important;
+                      transform: translateX(-50%) !important; z-index: 5 !important;
+                      padding: 5px 14px !important; border-radius: 999px !important;
+                      background: rgba(186, 230, 253, 0.16) !important;
+                      border: 1px solid rgba(186, 230, 253, 0.36) !important;
+                    }
             - type: custom:mushroom-light-card
               entity: light.lounge_light
               show_brightness_control: true

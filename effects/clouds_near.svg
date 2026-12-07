@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240">
+  <defs>
+    <linearGradient id="cnGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.82"/>
+      <stop offset="58%" stop-color="#e2e8f0" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="tile480b"><rect x="0" y="0" width="480" height="240"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile480b)">
+    <path d="M 18 148 C 4 148, 8 124, 34 122 C 44 96, 86 92, 108 110 C 128 84, 178 86, 194 118 C 216 120, 224 148, 202 148 Z" fill="url(#cnGrad)"/>
+    <path d="M 18 148 C 4 148, 8 124, 34 122 C 44 96, 86 92, 108 110 C 128 84, 178 86, 194 118 C 216 120, 224 148, 202 148 Z" fill="url(#cnGrad)" transform="translate(-480, 0)"/>
+    <path d="M 18 148 C 4 148, 8 124, 34 122 C 44 96, 86 92, 108 110 C 128 84, 178 86, 194 118 C 216 120, 224 148, 202 148 Z" fill="url(#cnGrad)" transform="translate(480, 0)"/>
+    <path d="M 276 138 C 262 138, 266 116, 290 114 C 304 82, 358 76, 384 102 C 406 86, 446 92, 462 116 C 484 114, 496 138, 474 138 Z" fill="url(#cnGrad)"/>
+    <path d="M 276 138 C 262 138, 266 116, 290 114 C 304 82, 358 76, 384 102 C 406 86, 446 92, 462 116 C 484 114, 496 138, 474 138 Z" fill="url(#cnGrad)" transform="translate(-480, 0)"/>
+    <path d="M 276 138 C 262 138, 266 116, 290 114 C 304 82, 358 76, 384 102 C 406 86, 446 92, 462 116 C 484 114, 496 138, 474 138 Z" fill="url(#cnGrad)" transform="translate(480, 0)"/>
+  </g>
+</svg>

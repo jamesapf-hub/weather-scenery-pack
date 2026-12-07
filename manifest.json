@@ -1,7 +1,7 @@
 {
   "name": "weather-scenery-pack",
-  "version": "1.0.0",
-  "description": "Composable 5-layer minimalist illustrated weather, time-of-day, seasonal tree, 30-day lunar phase, and animated effect scenery pack.",
+  "version": "1.1.0",
+  "description": "Composable live weather, cloud_coverage parallax, 3-tier precipitation scaling, clear-night stars, seasonal 2-tree, and 30-day lunar phase scenery pack.",
   "resolution": {
     "panel": "480x480",
     "hires": "square-original"
@@ -11,8 +11,14 @@
     "1_celestial_day": "celestial/sun.svg",
     "1_celestial_night_daily": "moons/daily/day_00..29.svg",
     "1_celestial_night_named": "moons/named/<sensor.moon_phase>.svg",
-    "2_trees": "trees/<season_stage>.svg",
-    "3_effects": "effects/<effect>.svg"
+    "2_sky_atmosphere": [
+      "effects/clouds_far.svg",
+      "effects/clouds_near.svg",
+      "effects/stars_twinkle.svg",
+      "effects/shooting_star.svg"
+    ],
+    "3_trees": "trees/<season_stage>.svg",
+    "4_weather_effects": "effects/<effect>.svg"
   },
   "scenes": [
     "scenes/480x480/day_cloudy.jpg",
@@ -98,12 +104,16 @@
   },
   "effects": [
     "autumn_leaves",
+    "clouds_far",
+    "clouds_near",
     "fog_mist",
     "frost_rim",
     "rain_far",
     "rain_near",
+    "shooting_star",
     "snow_far",
     "snow_near",
+    "stars_twinkle",
     "wind_streaks"
   ]
 }
