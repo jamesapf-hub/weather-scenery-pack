@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+  <defs><filter id="fogB"><feGaussianBlur stdDeviation="14"/></filter></defs>
+  <ellipse cx="145" cy="245" rx="220" ry="34" fill="rgba(226,232,240,0.22)" filter="url(#fogB)"/>
+  <ellipse cx="345" cy="308" rx="230" ry="38" fill="rgba(226,232,240,0.26)" filter="url(#fogB)"/>
+  <ellipse cx="225" cy="378" rx="250" ry="42" fill="rgba(226,232,240,0.24)" filter="url(#fogB)"/>
+</svg>

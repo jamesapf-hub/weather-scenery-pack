@@ -1,0 +1,76 @@
+# Example 480x480 Square Panel Lovelace View (requires card-mod, mushroom, kiosk-mode)
+# Replace `light.lounge_light` and `switch.wall_relay` with your room entities.
+kiosk_mode:
+  hide_header: true
+  hide_sidebar: true
+views:
+  - title: Home
+    path: home
+    panel: true
+    theme: Panel Dark
+    cards:
+      - type: custom:mod-card
+        card_mod:
+          style: |
+            {% set sc = states('sensor.weather_panel_scene') %}
+            {% set tree = states('sensor.weather_panel_tree') %}
+            {% set cond = states('weather.home') %}
+            {% set elev = state_attr('sun.sun', 'elevation') | float(-15) %}
+            {% set rising = state_attr('sun.sun', 'rising') %}
+            {% set az = state_attr('sun.sun', 'azimuth') | float(180) %}
+            {% set w = state_attr('weather.home', 'wind_speed') | float(0) %}
+            {% set night = elev < -6 or 'night_' in sc or 'event_christmas' in sc or 'event_halloween' in sc %}
+            ha-card {
+              position: relative;
+              background: linear-gradient(180deg, rgba(6,10,18,0.06) 0%, rgba(6,10,18,0.02) 48%, rgba(6,10,18,0.22) 100%), url('{{ sc }}') center / cover no-repeat !important;
+              min-height: 100vh;
+              width: 100%;
+              border: none !important;
+              border-radius: 0 !important;
+              box-shadow: none !important;
+              overflow: hidden;
+            }
+            {% if night %}
+            ha-card::before {
+              content: "";
+              position: absolute;
+              top: 36px; left: 132px; width: 56px; height: 56px;
+              background: url('/local/weather_scenes/moons/daily/{{ states("sensor.weather_panel_lunar_day") }}.svg') center/contain no-repeat;
+              filter: drop-shadow(0 0 14px rgba(210, 232, 255, 0.88));
+              pointer-events: none; z-index: 1;
+            }
+            {% elif cond not in ['rainy', 'pouring', 'lightning', 'lightning-rainy'] and 'event_' not in sc %}
+            ha-card::before {
+              content: "";
+              position: absolute; width: 108px; height: 108px;
+              background: url('/local/weather_scenes/celestial/sun.svg') center/contain no-repeat;
+              pointer-events: none; z-index: 1;
+              {% set p = ((az - 90) / 180) %}
+              {% set p = 0.0 if p < 0.0 else (1.0 if p > 1.0 else p) %}
+              left: {{ (48 + 276 * p) | round(1) }}px;
+              top: {{ (44 - 36 * (1 - 4 * ((p - 0.5) * (p - 0.5)))) | round(1) }}px;
+            }
+            {% endif %}
+            {% if 'event_' not in sc %}
+            ha-card::after {
+              content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+              background: url('{{ tree }}') center / cover no-repeat;
+              {% if night %}
+              filter: brightness({{ '0.86' if 'winter_' in tree else '0.45' }});
+              {% endif %}
+            }
+            {% endif %}
+        card:
+          type: vertical-stack
+          cards:
+            - type: custom:mushroom-template-card
+              primary: "{{ state_attr('weather.home', 'temperature') | round(0) }}°"
+              secondary: "{{ states('weather.home') | replace('partlycloudy', 'Partly Cloudy') | title }} · {{ now().strftime('%a, %-d %b') }}"
+              layout: vertical
+              tap_action:
+                action: none
+            - type: custom:mushroom-light-card
+              entity: light.lounge_light
+              show_brightness_control: true
+              use_light_color: true
+              fill_container: true

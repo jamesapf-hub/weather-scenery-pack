@@ -1,0 +1,85 @@
+# Add to Home Assistant configuration via `template: !include templates.yaml`
+# Replace `weather.home` with your local weather entity if named differently.
+- sensor:
+  - name: Weather Panel Scene
+    unique_id: weather_panel_scene
+    icon: mdi:image-filter-hdr
+    state: >-
+      {% set m = now().month %}
+      {% set d = now().day %}
+      {% set h = now().hour %}
+      {% set elev = state_attr('sun.sun', 'elevation') | float(-15) %}
+      {% set rising = state_attr('sun.sun', 'rising') %}
+      {% set night = elev < -6 %}
+      {% set dawn = (-6 <= elev <= 8) and rising %}
+      {% set dusk = (-6 <= elev <= 8) and not rising %}
+      {% set cond = states('weather.home') %}
+      {% if (m == 12 and d == 31 and h >= 18) or (m == 1 and d == 1) or (m == 11 and d == 5 and h >= 17) %}
+        /local/weather_scenes/event_newyear.jpg
+      {% elif m == 12 and d in [24, 25] %}
+        /local/weather_scenes/event_christmas.jpg
+      {% elif m == 10 and 28 <= d <= 31 and night %}
+        /local/weather_scenes/event_halloween.jpg
+      {% elif cond in ['rainy', 'pouring', 'lightning', 'lightning-rainy'] %}
+        {{ '/local/weather_scenes/night_rainy.jpg' if night else '/local/weather_scenes/day_rainy.jpg' }}
+      {% elif cond in ['snowy', 'snowy-rainy', 'hail', 'fog'] and night %}
+        /local/weather_scenes/night_snow_fog.jpg
+      {% elif dawn %}
+        /local/weather_scenes/day_dawn.jpg
+      {% elif dusk %}
+        /local/weather_scenes/day_dusk.jpg
+      {% elif cond in ['cloudy', 'windy', 'windy-variant', 'fog'] %}
+        {{ '/local/weather_scenes/night_cloudy.jpg' if night else '/local/weather_scenes/day_cloudy.jpg' }}
+      {% elif cond == 'partlycloudy' %}
+        {{ '/local/weather_scenes/night_cloudy.jpg' if night else '/local/weather_scenes/day_partlycloudy.jpg' }}
+      {% else %}
+        {% if night %}
+          /local/weather_scenes/night_clear.jpg
+        {% elif (m == 9 and d >= 22) or m in [10, 11] %}
+          /local/weather_scenes/season_autumn.jpg
+        {% else %}
+          /local/weather_scenes/day_sunny.jpg
+        {% endif %}
+      {% endif %}
+
+  - name: Weather Panel Lunar Day
+    unique_id: weather_panel_lunar_day
+    icon: mdi:moon-waxing-crescent
+    state: >-
+      {% set syn = 2551442.861 %}
+      {% set age = ((as_timestamp(now()) - 947182440) % syn) / 86400 %}
+      {% set day = (age | round(0) | int) % 30 %}
+      day_{{ '%02d' % day }}
+    attributes:
+      age_days: >-
+        {% set syn = 2551442.861 %}
+        {{ (((as_timestamp(now()) - 947182440) % syn) / 86400) | round(2) }}
+      illumination_pct: >-
+        {% set syn = 2551442.861 %}
+        {% set age = ((as_timestamp(now()) - 947182440) % syn) / 86400 %}
+        {{ ((1 - cos(2 * pi * age / 29.53058867)) / 2 * 100) | round(1) }}
+
+  - name: Weather Panel Tree
+    unique_id: weather_panel_tree
+    icon: mdi:tree-outline
+    state: >-
+      {% set m = now().month %}
+      {% set cond = states('weather.home') %}
+      {% set t = state_attr('weather.home', 'temperature') | float(10) %}
+      {% if m in [12, 1, 2] %}
+        {% if t <= 1.0 or cond in ['snowy', 'snowy-rainy', 'hail'] %}
+          /local/weather_scenes/trees/winter_frost.svg
+        {% else %}
+          /local/weather_scenes/trees/winter_bare.svg
+        {% endif %}
+      {% elif m == 3 %}
+        /local/weather_scenes/trees/spring_buds.svg
+      {% elif m in [4, 5] %}
+        /local/weather_scenes/trees/spring_fresh.svg
+      {% elif m in [6, 7, 8] %}
+        /local/weather_scenes/trees/summer_lush.svg
+      {% elif m in [9, 10] %}
+        /local/weather_scenes/trees/autumn_amber.svg
+      {% else %}
+        /local/weather_scenes/trees/autumn_late.svg
+      {% endif %}

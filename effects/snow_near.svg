@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs><filter id="sn"><feGaussianBlur stdDeviation="0.9"/></filter></defs>
+  <g filter="url(#sn)">
+  <circle cx="37" cy="7" r="1.8" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="108" cy="110" r="2.4" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="179" cy="213" r="2.9" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="10" cy="76" r="1.8" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="81" cy="179" r="2.4" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="152" cy="42" r="2.9" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="223" cy="145" r="1.8" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="54" cy="8" r="2.4" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="125" cy="111" r="2.9" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="196" cy="214" r="1.8" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="27" cy="77" r="2.4" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="98" cy="180" r="2.9" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="169" cy="43" r="1.8" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="0" cy="146" r="2.4" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="71" cy="9" r="2.9" fill="rgba(255,255,255,0.72)"/>
+  <circle cx="142" cy="112" r="1.8" fill="rgba(255,255,255,0.72)"/>
+  </g>
+</svg>

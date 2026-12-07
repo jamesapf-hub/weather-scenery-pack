@@ -1,0 +1,10 @@
+Panel Dark:
+  primary-background-color: "#090d16"
+  card-background-color: "rgba(15, 23, 42, 0.56)"
+  ha-card-background: "rgba(15, 23, 42, 0.56)"
+  ha-card-border-width: "0px"
+  ha-card-border-radius: "22px"
+  primary-text-color: "#f8fafc"
+  secondary-text-color: "#cbd5e1"
+  app-header-background-color: "transparent"
+  app-header-text-color: "#f8fafc"

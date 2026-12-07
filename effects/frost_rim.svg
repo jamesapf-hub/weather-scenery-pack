@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+  <defs>
+    <radialGradient id="frostVignette" cx="50%" cy="50%" r="64%">
+      <stop offset="60%" stop-color="#e0f2fe" stop-opacity="0"/>
+      <stop offset="84%" stop-color="#bae6fd" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#f0f9ff" stop-opacity="0.42"/>
+    </radialGradient>
+    <filter id="iceB"><feGaussianBlur stdDeviation="8"/></filter>
+  </defs>
+  <rect width="480" height="480" fill="url(#frostVignette)"/>
+  <g fill="rgba(224,242,254,0.28)" filter="url(#iceB)">
+    <circle cx="10" cy="10" r="34"/>
+    <circle cx="470" cy="10" r="34"/>
+    <circle cx="10" cy="470" r="34"/>
+    <circle cx="470" cy="470" r="34"/>
+  </g>
+</svg>

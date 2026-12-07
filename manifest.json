@@ -1,0 +1,109 @@
+{
+  "name": "weather-scenery-pack",
+  "version": "1.0.0",
+  "description": "Composable 5-layer minimalist illustrated weather, time-of-day, seasonal tree, 30-day lunar phase, and animated effect scenery pack.",
+  "resolution": {
+    "panel": "480x480",
+    "hires": "square-original"
+  },
+  "layers": {
+    "0_backdrop": "scenes/480x480/<scene>.jpg",
+    "1_celestial_day": "celestial/sun.svg",
+    "1_celestial_night_daily": "moons/daily/day_00..29.svg",
+    "1_celestial_night_named": "moons/named/<sensor.moon_phase>.svg",
+    "2_trees": "trees/<season_stage>.svg",
+    "3_effects": "effects/<effect>.svg"
+  },
+  "scenes": [
+    "scenes/480x480/day_cloudy.jpg",
+    "scenes/480x480/day_dawn.jpg",
+    "scenes/480x480/day_dusk.jpg",
+    "scenes/480x480/day_partlycloudy.jpg",
+    "scenes/480x480/day_rainy.jpg",
+    "scenes/480x480/day_sunny.jpg",
+    "scenes/480x480/event_christmas.jpg",
+    "scenes/480x480/event_halloween.jpg",
+    "scenes/480x480/event_newyear.jpg",
+    "scenes/480x480/night_clear.jpg",
+    "scenes/480x480/night_cloudy.jpg",
+    "scenes/480x480/night_rainy.jpg",
+    "scenes/480x480/night_snow_fog.jpg",
+    "scenes/480x480/season_autumn.jpg"
+  ],
+  "trees": {
+    "winter_bare": {
+      "months": [
+        12,
+        1,
+        2
+      ],
+      "condition": "temp > 1C and not snowy"
+    },
+    "winter_frost": {
+      "months": [
+        12,
+        1,
+        2
+      ],
+      "condition": "temp <= 1C or snowy"
+    },
+    "spring_buds": {
+      "months": [
+        3
+      ],
+      "condition": "early spring budding"
+    },
+    "spring_fresh": {
+      "months": [
+        4,
+        5
+      ],
+      "condition": "young spring green"
+    },
+    "summer_lush": {
+      "months": [
+        6,
+        7,
+        8
+      ],
+      "condition": "full summer canopy"
+    },
+    "autumn_amber": {
+      "months": [
+        9,
+        10
+      ],
+      "condition": "copper & gold foliage"
+    },
+    "autumn_late": {
+      "months": [
+        11
+      ],
+      "condition": "sparse shedding branches"
+    }
+  },
+  "moons": {
+    "daily_cycle_days": 29.53058867,
+    "daily_count": 30,
+    "named": [
+      "first_quarter",
+      "full_moon",
+      "last_quarter",
+      "new_moon",
+      "waning_crescent",
+      "waning_gibbous",
+      "waxing_crescent",
+      "waxing_gibbous"
+    ]
+  },
+  "effects": [
+    "autumn_leaves",
+    "fog_mist",
+    "frost_rim",
+    "rain_far",
+    "rain_near",
+    "snow_far",
+    "snow_near",
+    "wind_streaks"
+  ]
+}
