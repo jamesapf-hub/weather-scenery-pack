@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 220">
-  <g fill="none" stroke="#1e293b" stroke-linecap="round" stroke-linejoin="round" opacity="0.62">
-    <path d="M 88 94 Q 93 88, 98 94 Q 103 88, 108 94" stroke-width="1.6"/>
-    <path d="M 114 82 Q 118 77, 122 82 Q 126 77, 130 82" stroke-width="1.4"/>
-    <path d="M 136 104 Q 140 100, 144 104 Q 148 100, 152 104" stroke-width="1.3"/>
-    <path d="M 284 72 Q 288 67, 292 72 Q 296 67, 300 72" stroke-width="1.4"/>
-    <path d="M 308 86 Q 313 80, 318 86 Q 323 80, 328 86" stroke-width="1.6"/>
-    <path d="M 336 66 Q 339 62, 342 66 Q 345 62, 348 66" stroke-width="1.2"/>
-    <path d="M 192 146 Q 195 142, 198 146 Q 201 142, 204 146" stroke-width="1.2"/>
+  <g fill="none" stroke="#1e293b" stroke-linecap="round" stroke-linejoin="round" opacity="0.42">
+    <path d="M 88 94 Q 93 88, 98 94 Q 103 88, 108 94" stroke-width="1.5"/>
+    <path d="M 114 82 Q 118 77, 122 82 Q 126 77, 130 82" stroke-width="1.3"/>
+    <path d="M 136 104 Q 140 100, 144 104 Q 148 100, 152 104" stroke-width="1.2"/>
+    <path d="M 284 72 Q 288 67, 292 72 Q 296 67, 300 72" stroke-width="1.3"/>
+    <path d="M 308 86 Q 313 80, 318 86 Q 323 80, 328 86" stroke-width="1.5"/>
+    <path d="M 336 66 Q 339 62, 342 66 Q 345 62, 348 66" stroke-width="1.1"/>
+    <path d="M 192 146 Q 195 142, 198 146 Q 201 142, 204 146" stroke-width="1.1"/>
   </g>
 </svg>

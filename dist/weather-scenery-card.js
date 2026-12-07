@@ -79,6 +79,7 @@ class WeatherSceneryCard extends HTMLElement {
     this._lightningActive = false;
     this._lastFirework = '';
     this._lastRenderKey = '';
+    this._currentBackdropSrc = '';
   }
 
   static getStubConfig() {
@@ -163,15 +164,19 @@ class WeatherSceneryCard extends HTMLElement {
           user-select: none;
         }
         .layer { position: absolute; inset: 0; pointer-events: none; }
-        .backdrop { width: 100%; height: 100%; object-fit: cover; object-position: ${aspect === '16:9' ? '50% 62%' : '50% 50%'}; }
-        .vignette { background: linear-gradient(180deg, rgba(6,10,18,0.06) 0%, rgba(6,10,18,0.02) 48%, rgba(6,10,18,0.22) 100%); }
-        .celestial { position: absolute; pointer-events: none; z-index: 1; transition: left 0.4s ease, top 0.4s ease; }
+        .backdrop { width: 100%; height: 100%; object-fit: cover; object-position: ${aspect === '16:9' ? '50% 62%' : '50% 50%'}; transition: opacity 0.75s ease, filter 0.75s ease; }
+        .backdrop-prev { opacity: 1; z-index: 0; }
+        .backdrop-cur { opacity: 1; z-index: 0; }
+        .vignette { background: linear-gradient(180deg, rgba(6,10,18,0.10) 0%, rgba(6,10,18,0.03) 48%, rgba(6,10,18,0.22) 100%); z-index: 0; }
+        .twilight { z-index: 0; transition: background 0.6s ease; }
+        .celestial { position: absolute; pointer-events: none; z-index: 1; transition: left 0.4s ease, top 0.4s ease, filter 0.4s ease; }
         .moon-glow { filter: drop-shadow(0 0 14px rgba(210,232,255,0.88)); }
+        .sun-horizon { -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 48%, transparent 66%); mask-image: linear-gradient(180deg, #000 0%, #000 48%, transparent 66%); }
         .stars { top: 0; left: 0; width: 100%; height: 46%; background-size: 100% 100%; background-repeat: no-repeat; z-index: 2; animation: wspTwinkle 5.5s ease-in-out infinite; }
         .meteor { top: 0; left: 0; width: 100%; height: 46%; background-size: 100% 100%; background-repeat: no-repeat; z-index: 2; animation: wspMeteor 18s linear infinite; }
         .aurora { top: 0; left: 0; width: 100%; height: 50%; background-size: 100% 100%; background-repeat: no-repeat; z-index: 2; mix-blend-mode: screen; animation: wspAurora 14s ease-in-out infinite; }
-        .clouds { background-size: 100% 50%, 100% 50%; background-repeat: repeat-x, repeat-x; z-index: 2; animation: wspClouds 64s linear infinite; }
-        .trees { width: 100%; height: 100%; object-fit: cover; object-position: ${aspect === '16:9' ? '50% 76%' : '50% 50%'}; z-index: 3; }
+        .clouds { background-size: 100% 50%, 100% 50%; background-repeat: repeat-x, repeat-x; z-index: 2; transition: opacity 0.6s ease, filter 0.6s ease; animation: wspClouds 64s linear infinite; }
+        .trees { width: 100%; height: 100%; object-fit: cover; object-position: ${aspect === '16:9' ? '50% 76%' : '50% 50%'}; z-index: 3; transition: filter 0.5s ease; }
         .trees.sway { transform-origin: bottom center; animation: wspSway 4.8s ease-in-out infinite; }
         .precip { background-size: 50% 50%; background-repeat: repeat; z-index: 4; }
         .rain { animation: wspRain 0.85s linear infinite; }
@@ -185,9 +190,9 @@ class WeatherSceneryCard extends HTMLElement {
         .bolt { position: absolute; top: 0; width: 24%; height: 68%; object-fit: contain; pointer-events: none; z-index: 2; mix-blend-mode: screen; animation: wspBolt 0.55s ease-out forwards; }
         .sheet-flash { background: radial-gradient(circle at 50% 20%, rgba(224,242,254,0.48), transparent 72%); z-index: 2; animation: wspFlash 0.55s ease-out forwards; }
         .hud { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: space-between; padding: 18px; color: #ffffff; pointer-events: none; }
-        .hud-top { text-align: center; padding-top: 16px; text-shadow: 0 2px 10px rgba(2,6,23,0.72); }
+        .hud-top { text-align: center; padding-top: 16px; text-shadow: 0 2px 14px rgba(2,6,23,0.78), 0 1px 3px rgba(2,6,23,0.65); }
         .temp { font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
-        .cond { margin-top: 6px; font-size: 13px; font-weight: 600; opacity: 0.92; }
+        .cond { margin-top: 6px; font-size: 13px; font-weight: 600; opacity: 0.94; }
         .frost-pill { align-self: center; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #e0f2fe; background: rgba(186,230,253,0.16); border: 1px solid rgba(186,230,253,0.36); }
         @keyframes wspClouds { 0% { background-position: 0% 8px, -33% 26px; } 100% { background-position: 100% 8px, 167% 26px; } }
         @keyframes wspTwinkle { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
@@ -205,7 +210,8 @@ class WeatherSceneryCard extends HTMLElement {
         @keyframes wspFlash { 0% { opacity: 0; } 12% { opacity: 0.92; } 34% { opacity: 0.4; } 100% { opacity: 0; } }
       </style>
       <div class="stage">
-        <img class="layer backdrop" alt="" />
+        <img class="layer backdrop backdrop-prev" alt="" />
+        <img class="layer backdrop backdrop-cur" alt="" />
         <div class="layer vignette"></div>
         <div class="layer twilight"></div>
         <div class="layer fx-flash" style="display:none"></div>
@@ -370,20 +376,18 @@ class WeatherSceneryCard extends HTMLElement {
     const dawn = elev >= -6 && elev <= 8 && rising;
     const dusk = elev >= -6 && elev <= 8 && !rising;
 
+    // Pixel-locked cloudless valley scenes (eliminates jumping hills & frozen baked-in rain lines)
     let scene = 'day_sunny';
     if (m === 12 && (d === 24 || d === 25)) scene = 'event_christmas';
     else if (m === 10 && d >= 28 && d <= 31 && night) scene = 'event_halloween';
-    else if (['rainy', 'pouring', 'lightning', 'lightning-rainy'].includes(cond)) {
-      scene = night ? 'night_rainy' : 'day_rainy';
-    } else if (['snowy', 'snowy-rainy', 'hail', 'fog'].includes(cond) && night) {
-      scene = 'night_snow_fog';
-    } else if (dawn) scene = 'day_dawn';
+    else if (dawn) scene = 'day_dawn';
     else if (dusk) scene = 'day_dusk';
     else if (night) scene = 'night_clear';
 
     const eventScene = scene.startsWith('event_');
-    const fireworksOn = this._config.enable_fireworks && isHolidayFireworksNight(now, elev);
+    const hasPrecip = ['rainy', 'pouring', 'lightning', 'lightning-rainy', 'snowy', 'snowy-rainy', 'hail', 'fog'].includes(cond);
     const stormOn = ['lightning', 'lightning-rainy'].includes(cond);
+    const fireworksOn = this._config.enable_fireworks && isHolidayFireworksNight(now, elev);
 
     if (fireworksOn) this._startFireworks();
     else this._stopFireworks();
@@ -396,40 +400,85 @@ class WeatherSceneryCard extends HTMLElement {
     this._lastRenderKey = renderKey;
 
     const resFolder = this._config.resolution === 'hires' ? 'hires' : '480x480';
-    this._root.querySelector('.backdrop').src = this._asset(`scenes/${resFolder}/${scene}.jpg`);
+    const nextSrc = this._asset(`scenes/${resFolder}/${scene}.jpg`);
+    const prevEl = this._root.querySelector('.backdrop-prev');
+    const curEl = this._root.querySelector('.backdrop-cur');
+
+    if (this._currentBackdropSrc && this._currentBackdropSrc !== nextSrc) {
+      prevEl.src = this._currentBackdropSrc;
+      curEl.style.opacity = '0';
+      curEl.src = nextSrc;
+      void curEl.offsetWidth;
+      curEl.style.opacity = '1';
+    } else {
+      curEl.src = nextSrc;
+      prevEl.src = nextSrc;
+    }
+    this._currentBackdropSrc = nextSrc;
+
+    // Overcast / storm backdrop mood filter on pixel-locked cloudless scenes
+    let backdropFilter = '';
+    if (!eventScene) {
+      if (hasPrecip) {
+        backdropFilter = night ? 'brightness(0.64) saturate(0.74)' : 'saturate(0.38) brightness(0.68)';
+      } else if (cov >= 70) {
+        backdropFilter = night ? 'brightness(0.76) saturate(0.84)' : 'saturate(0.62) brightness(0.84)';
+      }
+    }
+    curEl.style.filter = backdropFilter;
+    prevEl.style.filter = backdropFilter;
 
     const twilightEl = this._root.querySelector('.twilight');
     twilightEl.style.background = eventScene ? '' : getTwilightGradient(elev);
 
     const moonEl = this._root.querySelector('.cel-moon');
     const sunEl = this._root.querySelector('.cel-sun');
-    if (night) {
+    if (night || scene === 'event_christmas' || scene === 'event_halloween') {
       sunEl.style.display = 'none';
       const pMoon = computeMoonArcProgress(now);
       moonEl.style.display = 'block';
       moonEl.src = this._asset(`moons/daily/${computeLunarDay(now)}.svg`);
       moonEl.style.width = '11.67%';
       moonEl.style.height = '11.67%';
-      moonEl.style.left = `${(14 + 70 * pMoon).toFixed(1)}%`;
+      moonEl.style.left = `${(16 + 68 * pMoon).toFixed(1)}%`;
       moonEl.style.top = `${(22 - 14 * (1 - 4 * (pMoon - 0.5) * (pMoon - 0.5))).toFixed(1)}%`;
-      moonEl.style.transform = this._config.hemisphere === 'south' ? 'scaleX(-1)' : 'none';
+      moonEl.style.transform = `translateX(-50%)${this._config.hemisphere === 'south' ? ' scaleX(-1)' : ''}`;
+      moonEl.style.filter =
+        scene === 'event_halloween'
+          ? 'sepia(1) saturate(3) hue-rotate(-15deg) drop-shadow(0 0 14px rgba(245, 158, 11, 0.72))'
+          : 'drop-shadow(0 0 14px rgba(210, 232, 255, 0.88))';
     } else if (!eventScene && !['rainy', 'pouring', 'lightning', 'lightning-rainy'].includes(cond)) {
       moonEl.style.display = 'none';
-      const pSun = clamp((az - 90) / 180, 0, 1);
-      const elevScale = clamp(elev / 60, 0.25, 1);
-      const arcLift = 36 * elevScale * (1 - 4 * (pSun - 0.5) * (pSun - 0.5));
       sunEl.style.display = 'block';
       sunEl.src = this._asset('celestial/sun.svg');
       sunEl.style.width = '22.5%';
       sunEl.style.height = '22.5%';
-      sunEl.style.left = `${(((48 + 276 * pSun) / 480) * 100).toFixed(1)}%`;
-      sunEl.style.top = `${(((62 - arcLift) / 480) * 100).toFixed(1)}%`;
+      if (dawn || dusk) {
+        sunEl.classList.add('sun-horizon');
+        sunEl.style.left = dawn ? '44.5%' : '54%';
+        sunEl.style.top = '43%';
+        sunEl.style.transform = 'translateX(-50%)';
+        sunEl.style.filter = dawn
+          ? 'hue-rotate(-14deg) saturate(1.18) drop-shadow(0 0 18px rgba(251,146,60,0.65))'
+          : 'hue-rotate(-18deg) saturate(1.25) drop-shadow(0 0 18px rgba(249,115,22,0.75))';
+        sunEl.style.opacity = '1';
+      } else {
+        sunEl.classList.remove('sun-horizon');
+        const pSun = clamp((az - 90) / 180, 0, 1);
+        const elevScale = clamp(elev / 60, 0.25, 1);
+        const arcLift = 36 * elevScale * (1 - 4 * (pSun - 0.5) * (pSun - 0.5));
+        sunEl.style.left = `${(16 + 68 * pSun).toFixed(1)}%`;
+        sunEl.style.top = `${(((62 - arcLift) / 480) * 100).toFixed(1)}%`;
+        sunEl.style.transform = 'translateX(-50%)';
+        sunEl.style.filter = 'drop-shadow(0 0 22px rgba(253,224,71,0.72))';
+        sunEl.style.opacity = cov >= 70 || cond === 'fog' ? '0.42' : '1';
+      }
     } else {
       moonEl.style.display = 'none';
       sunEl.style.display = 'none';
     }
 
-    const clearSky = cov < 45 && !['rainy', 'pouring', 'lightning', 'lightning-rainy', 'snowy', 'snowy-rainy', 'hail', 'fog'].includes(cond);
+    const clearSky = cov < 45 && !hasPrecip;
     const starsEl = this._root.querySelector('.stars');
     const meteorEl = this._root.querySelector('.meteor');
     if (night && clearSky) {
@@ -443,7 +492,7 @@ class WeatherSceneryCard extends HTMLElement {
     }
 
     const auroraEl = this._root.querySelector('.aurora');
-    if (night && kp >= 5 && cov < 65) {
+    if (night && kp >= 5 && cov < 65 && !hasPrecip) {
       auroraEl.style.display = 'block';
       auroraEl.style.backgroundImage = `url('${this._asset('effects/aurora.svg')}')`;
     } else {
@@ -475,11 +524,24 @@ class WeatherSceneryCard extends HTMLElement {
     }
 
     const cloudsEl = this._root.querySelector('.clouds');
-    if (cov >= 15 && !eventScene && !['rainy', 'pouring', 'lightning', 'lightning-rainy', 'snowy'].includes(cond)) {
+    if ((cov >= 15 || hasPrecip) && !eventScene) {
       cloudsEl.style.display = 'block';
       cloudsEl.style.backgroundImage = `url('${this._asset('effects/clouds_far.svg')}'), url('${this._asset('effects/clouds_near.svg')}')`;
-      cloudsEl.style.opacity = cov < 36 ? '0.28' : cov < 71 ? '0.58' : '0.88';
-      cloudsEl.style.filter = night ? 'brightness(0.46) saturate(1.15) hue-rotate(8deg)' : '';
+      const effectiveCov = hasPrecip ? Math.max(cov, 85) : cov;
+      cloudsEl.style.opacity = effectiveCov < 36 ? '0.28' : effectiveCov < 71 ? '0.58' : '0.88';
+      if (hasPrecip) {
+        cloudsEl.style.filter = night
+          ? 'brightness(0.28) contrast(1.15)'
+          : 'brightness(0.42) contrast(1.12) saturate(0.75)';
+      } else if (night) {
+        cloudsEl.style.filter = 'brightness(0.46) saturate(1.15) hue-rotate(8deg)';
+      } else if (dusk) {
+        cloudsEl.style.filter = 'sepia(0.55) hue-rotate(-32deg) saturate(1.75) brightness(0.76)';
+      } else if (dawn) {
+        cloudsEl.style.filter = 'sepia(0.32) hue-rotate(-24deg) saturate(1.35) brightness(0.96)';
+      } else {
+        cloudsEl.style.filter = '';
+      }
     } else {
       cloudsEl.style.display = 'none';
     }

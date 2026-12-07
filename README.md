@@ -12,7 +12,7 @@ A composable, minimalist flat-vector **5-layer live weather scenery pack** inspi
 | :---: | :---: | :---: | :---: |
 | ![Late Spring](previews/preview_3b_spring_fresh.png) | ![Summer Midday](previews/preview_4_summer_midday.png) | ![Autumn Dusk](previews/preview_5_autumn_dusk.png) | ![Late Autumn Rain](previews/preview_6_late_autumn_rain.png) |
 
-## Atmosphere Layers (`v2.0`)
+## Atmosphere Layers (`v2.1`)
 
 1. **Backdrops (`scenes/480x480/` & `scenes/hires/`)** — Cloudless time-of-day hills (`day_dawn`, `day_sunny`, `day_dusk`, `night_clear`) plus static weather fallbacks (`day_partlycloudy`, `day_cloudy`, `day_rainy`, `night_cloudy`, `night_rainy`, `night_snow_fog`), Autumn (`season_autumn`), and Special Events (`event_christmas` for Dec 24–25, `event_halloween`, plus optional static `event_newyear`).
 2. **Celestial Layer (`celestial/sun.svg` & `moons/`)**:

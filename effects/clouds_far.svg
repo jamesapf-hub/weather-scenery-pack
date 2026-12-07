@@ -1,15 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240">
   <defs>
     <linearGradient id="cfGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#f1f5f9" stop-opacity="0.72"/>
-      <stop offset="68%" stop-color="#cbd5e1" stop-opacity="0.34"/>
+      <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.72"/>
+      <stop offset="52%" stop-color="#e2e8f0" stop-opacity="0.34"/>
+      <stop offset="88%" stop-color="#cbd5e1" stop-opacity="0.06"/>
       <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0"/>
     </linearGradient>
     <clipPath id="tile480a"><rect x="0" y="0" width="480" height="240"/></clipPath>
   </defs>
   <g clip-path="url(#tile480a)">
-    <path d="M -60 112 C -40 88, -10 82, 18 92 C 36 62, 82 58, 106 84 C 126 70, 158 76, 174 96 C 198 78, 232 82, 248 102 C 272 56, 336 48, 368 82 C 394 64, 434 70, 452 94 C 476 76, 510 82, 540 112 L 540 124 L -60 124 Z" fill="url(#cfGrad)"/>
-    <path d="M -60 112 C -40 88, -10 82, 18 92 C 36 62, 82 58, 106 84 C 126 70, 158 76, 174 96 C 198 78, 232 82, 248 102 C 272 56, 336 48, 368 82 C 394 64, 434 70, 452 94 C 476 76, 510 82, 540 112 L 540 124 L -60 124 Z" fill="url(#cfGrad)" transform="translate(-480, 0)"/>
-    <path d="M -60 112 C -40 88, -10 82, 18 92 C 36 62, 82 58, 106 84 C 126 70, 158 76, 174 96 C 198 78, 232 82, 248 102 C 272 56, 336 48, 368 82 C 394 64, 434 70, 452 94 C 476 76, 510 82, 540 112 L 540 124 L -60 124 Z" fill="url(#cfGrad)" transform="translate(480, 0)"/>
+    <g id="cfBand">
+      <path d="M -60 124 C -40 94, -10 86, 18 96 C 36 64, 82 60, 106 88 C 126 74, 158 80, 174 100 C 198 82, 232 86, 248 106 C 272 58, 336 50, 368 86 C 394 68, 434 74, 452 98 C 476 80, 510 86, 540 124 L 540 132 L -60 132 Z" fill="url(#cfGrad)"/>
+      <path d="M -60 124 C -40 94, -10 86, 18 96 C 36 64, 82 60, 106 88 C 126 74, 158 80, 174 100 C 198 82, 232 86, 248 106 C 272 58, 336 50, 368 86 C 394 68, 434 74, 452 98 C 476 80, 510 86, 540 124" fill="none" stroke="rgba(255,255,255,0.44)" stroke-width="1.2"/>
+    </g>
+    <use href="#cfBand" transform="translate(-480, 0)"/>
+    <use href="#cfBand" transform="translate(480, 0)"/>
   </g>
 </svg>
