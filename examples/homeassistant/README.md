@@ -15,3 +15,9 @@
    - Seasonal 2-tree foreground: `states('sensor.weather_panel_tree')`
    - Precipitation intensity, frost, storm & fireworks: `states('sensor.weather_panel_forecast_meta')`, `states('binary_sensor.weather_panel_frost_warning')`, `states('binary_sensor.weather_panel_storm')`, `states('binary_sensor.weather_panel_fireworks')`
    - Weather & sky effects: `/local/weather_scenes/effects/<effect>.svg`
+
+## Offline Local Sync (`sync_weather_scenes.sh`)
+To keep your NSPanel Pro 100% offline at runtime while still pulling new releases from GitHub on demand or weekly:
+1. Copy `sync_weather_scenes.sh` into `/config/www/weather_scenes/sync_weather_scenes.sh`.
+2. Add the `shell_command:` and optional weekly `automation:` from `offline_sync.yaml` to your Home Assistant `configuration.yaml`.
+3. Run `shell_command.sync_weather_scenes` from Developer Tools or a dashboard button, then refresh your panel browser.

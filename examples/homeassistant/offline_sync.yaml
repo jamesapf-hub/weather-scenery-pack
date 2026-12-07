@@ -1,0 +1,27 @@
+# Keep /config/www/weather_scenes/ 100% offline at runtime while pulling updates on-demand or weekly.
+# 1. Copy sync_weather_scenes.sh into /config/www/weather_scenes/sync_weather_scenes.sh
+# 2. Add shell_command to configuration.yaml (or split include) and restart Home Assistant:
+shell_command:
+  sync_weather_scenes: "/bin/sh /config/www/weather_scenes/sync_weather_scenes.sh"
+
+# 3. Optional weekly auto-sync automation (Sunday at 03:30)
+automation:
+  - id: sync_weather_scenery_pack_weekly
+    alias: Sync Weather Scenery Pack
+    triggers:
+      - trigger: time
+        at: "03:30:00"
+    conditions:
+      - condition: time
+        weekday:
+          - sun
+    actions:
+      - action: shell_command.sync_weather_scenes
+
+# 4. Optional dashboard button card to trigger a manual sync any time
+# type: button
+# name: Update Weather Scenery
+# icon: mdi:cloud-refresh
+# tap_action:
+#   action: call-service
+#   service: shell_command.sync_weather_scenes
