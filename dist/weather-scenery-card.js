@@ -184,7 +184,7 @@ class WeatherSceneryCard extends HTMLElement {
         set(l) { el._pendingLovelace = l; },
         get() { return el._pendingLovelace; },
       });
-      const url = new URL('./weather-scenery-card-editor.js?v=2.5.0', import.meta.url);
+      const url = new URL('./weather-scenery-card-editor.js?v=2.5.2', import.meta.url);
       import(url.href).catch((err) => console.error('weather-scenery-card-editor load failed', err));
     }
     return el;
@@ -1150,11 +1150,26 @@ class WeatherSceneryCard extends HTMLElement {
     return { tier, label, rate };
   }
 
-  _formatHudCondition(cond, tile = {}, now = new Date()) {
+  _getPreviewWeatherState() {
+    const p = this._previewPreset;
+    if (!p) return null;
+    const presets = {
+      sunny: { cond: 'sunny', label: 'Sunny', temp: 22, cov: 12, wind: 8, elev: 42, az: 165, tier: '', scene: '', fullMoon: false },
+      light_rain: { cond: 'rainy', label: 'Light rain', temp: 10, cov: 85, wind: 14, elev: -12, az: 180, tier: 'light', scene: '', fullMoon: false },
+      heavy_rain: { cond: 'pouring', label: 'Heavy rain', temp: 9, cov: 100, wind: 28, elev: -12, az: 180, tier: 'heavy', scene: '', fullMoon: false },
+      snow: { cond: 'snowy', label: 'Snow', temp: -1, cov: 92, wind: 10, elev: -12, az: 180, tier: 'moderate', scene: '', fullMoon: false },
+      storm: { cond: 'lightning-rainy', label: 'Thunderstorm', temp: 14, cov: 100, wind: 34, elev: -15, az: 180, tier: 'heavy', scene: '', fullMoon: false },
+      full_moon: { cond: 'clear-night', label: 'Clear', temp: 8, cov: 10, wind: 6, elev: -20, az: 180, tier: '', scene: '', fullMoon: true },
+      christmas: { cond: 'snowy', label: 'Christmas Eve', temp: 0, cov: 40, wind: 6, elev: -18, az: 180, tier: 'light', scene: 'event_christmas', fullMoon: false },
+    };
+    return presets[p] || null;
+  }
+
+  _formatHudCondition(cond, tile = {}, now = new Date(), labelOverride = '') {
     const showCond = tile.show_condition !== false;
     const showDate = tile.show_date !== false;
     const parts = [];
-    if (showCond) parts.push(this._getPrecipInfo(cond).label);
+    if (showCond) parts.push(labelOverride || this._getPrecipInfo(cond).label);
     if (showDate) {
       parts.push(now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }));
     }
@@ -1165,12 +1180,13 @@ class WeatherSceneryCard extends HTMLElement {
     if (!this._tileRecords.length) return;
     const now = new Date();
     const dateStr = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    const prev = this._getPreviewWeatherState();
     this._tileRecords.forEach((rec) => {
       if (rec.type === 'weather_hud') {
         const cEl = rec.slot.querySelector('.t-cond');
         const timeEl = rec.slot.querySelector('.t-time');
         if (cEl) {
-          const txt = this._formatHudCondition(this._lastWeatherCond, rec.tile, now);
+          const txt = this._formatHudCondition(prev ? prev.cond : this._lastWeatherCond, rec.tile, now, prev?.label || '');
           cEl.style.display = txt ? 'block' : 'none';
           cEl.textContent = txt;
         }
@@ -1201,8 +1217,9 @@ class WeatherSceneryCard extends HTMLElement {
     const controlsVisible = !fadeEntity || this._hass.states[fadeEntity]?.state === 'on';
     const weather = this._hass.states[this._config.weather_entity];
     const attrs = weather?.attributes || {};
-    const temp = Number(attrs.temperature ?? 12);
-    const cond = String(weather?.state || 'sunny');
+    const prev = this._getPreviewWeatherState();
+    const temp = prev ? prev.temp : Number(attrs.temperature ?? 12);
+    const cond = prev ? prev.cond : String(weather?.state || 'sunny');
     this._lastWeatherCond = cond;
     const now = new Date();
 
@@ -1232,26 +1249,28 @@ class WeatherSceneryCard extends HTMLElement {
           tEl.textContent = `${Math.round(temp)}°`;
         }
         if (cEl) {
-          const txt = this._formatHudCondition(cond, rec.tile, now);
+          const txt = this._formatHudCondition(cond, rec.tile, now, prev?.label || '');
           cEl.style.display = txt ? 'block' : 'none';
           cEl.textContent = txt;
         }
         if (mEl) {
           const metaParts = [];
           if (rec.tile.show_feels_like) {
-            const feelsRaw = rec.tile.feels_like_entity
-              ? this._hass.states[rec.tile.feels_like_entity]?.state
-              : attrs.apparent_temperature ?? attrs.feels_like;
+            const feelsRaw = prev
+              ? prev.temp - 2
+              : rec.tile.feels_like_entity
+                ? this._hass.states[rec.tile.feels_like_entity]?.state
+                : attrs.apparent_temperature ?? attrs.feels_like;
             if (feelsRaw != null && !Number.isNaN(Number(feelsRaw))) {
               metaParts.push(`Feels ${Math.round(Number(feelsRaw))}°`);
             }
           }
           if (rec.tile.show_humidity && attrs.humidity != null) {
-            metaParts.push(`${Math.round(Number(attrs.humidity))}%`);
+            metaParts.push(`${Math.round(Number(prev ? prev.cov : attrs.humidity))}%`);
           }
-          if (rec.tile.show_wind && attrs.wind_speed != null) {
+          if (rec.tile.show_wind && (prev || attrs.wind_speed != null)) {
             const unit = attrs.wind_speed_unit || 'km/h';
-            metaParts.push(`${Math.round(Number(attrs.wind_speed))} ${unit}`);
+            metaParts.push(`${Math.round(Number(prev ? prev.wind : attrs.wind_speed))} ${unit}`);
           }
           mEl.style.display = metaParts.length ? 'block' : 'none';
           mEl.textContent = metaParts.join(' · ');
@@ -1700,28 +1719,18 @@ class WeatherSceneryCard extends HTMLElement {
     const m = now.getMonth() + 1;
     const d = now.getDate();
     const h = now.getHours();
-    let cond = String(weather.state || 'sunny');
+    const prev = this._getPreviewWeatherState();
+    const cond = prev ? prev.cond : String(weather.state || 'sunny');
     const attrs = weather.attributes || {};
-    let temp = Number(attrs.temperature ?? 12);
-    let cov = Number(attrs.cloud_coverage ?? 0);
-    let wind = Number(attrs.wind_speed ?? 0);
-    let elev = Number(sun?.attributes?.elevation ?? -15);
+    const temp = prev ? prev.temp : Number(attrs.temperature ?? 12);
+    const cov = prev ? prev.cov : Number(attrs.cloud_coverage ?? 0);
+    const wind = prev ? prev.wind : Number(attrs.wind_speed ?? 0);
+    const elev = prev ? prev.elev : Number(sun?.attributes?.elevation ?? -15);
     const rising = Boolean(sun?.attributes?.rising);
-    let az = Number(sun?.attributes?.azimuth ?? 180);
-    let previewTier = '';
-    let previewForceScene = '';
-    let previewFullMoon = false;
-
-    if (this._previewPreset) {
-      const p = this._previewPreset;
-      if (p === 'sunny') { cond = 'sunny'; temp = 22; cov = 12; wind = 8; elev = 42; az = 165; }
-      else if (p === 'light_rain') { cond = 'rainy'; temp = 10; cov = 85; wind = 14; elev = -12; previewTier = 'light'; }
-      else if (p === 'heavy_rain') { cond = 'pouring'; temp = 9; cov = 100; wind = 28; elev = -12; previewTier = 'heavy'; }
-      else if (p === 'snow') { cond = 'snowy'; temp = -1; cov = 92; wind = 10; elev = -12; previewTier = 'moderate'; }
-      else if (p === 'storm') { cond = 'lightning-rainy'; temp = 14; cov = 100; wind = 34; elev = -15; previewTier = 'heavy'; }
-      else if (p === 'full_moon') { cond = 'clear-night'; temp = 8; cov = 10; wind = 6; elev = -20; previewFullMoon = true; }
-      else if (p === 'christmas') { cond = 'snowy'; temp = 0; cov = 40; wind = 6; elev = -18; previewForceScene = 'event_christmas'; previewTier = 'light'; }
-    }
+    const az = prev ? prev.az : Number(sun?.attributes?.azimuth ?? 180);
+    const previewTier = prev ? prev.tier : '';
+    const previewForceScene = prev ? prev.scene : '';
+    const previewFullMoon = prev ? prev.fullMoon : false;
 
     const auroraState = this._config.aurora_entity ? this._hass.states[this._config.aurora_entity] : null;
     const kp = auroraState ? Number(auroraState.state || 0) : 0;
@@ -1768,8 +1777,8 @@ class WeatherSceneryCard extends HTMLElement {
     else this._stopMeteorBoost();
 
     const activeEggKey = this._activeEgg && Date.now() < this._eggExpiresAt ? this._activeEgg : '';
-    const precipInfo = previewTier
-      ? { tier: previewTier, label: getWeatherLabel(cond), rate: null }
+    const precipInfo = prev
+      ? { tier: previewTier || 'moderate', label: prev.label || getWeatherLabel(cond), rate: null }
       : this._getPrecipInfo(cond);
     const renderKey = `${scene}|${cond}|${precipInfo.tier}|${precipInfo.label}|${Math.round(temp)}|${Math.round(cov)}|${Math.round(elev)}|${Math.round(az)}|${kp}|${h}|${partyOn}|${activeEggKey}|${this._previewPreset}`;
     if (renderKey === this._lastRenderKey) return;

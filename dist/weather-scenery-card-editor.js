@@ -38,6 +38,31 @@ const TYPE_COLORS = {
   card: 'rgba(148, 163, 184, 0.28)',
 };
 
+const DIALOG_WIDTH_PROPS = [
+  ['--ha-dialog-width-lg', '82vw'],
+  ['--ha-dialog-width-md', '82vw'],
+  ['--ha-dialog-max-width', '88vw'],
+  ['--mdc-dialog-min-width', '78vw'],
+  ['--mdc-dialog-max-width', '88vw'],
+  ['--dialog-box-max-height', '88vh'],
+];
+
+const EGG_OPTIONS = [
+  'ufo', 'wolf', 'santa', 'witch', 'iss', 'balloon', 'jet',
+  'owl', 'fox', 'kite', 'lanterns', 'balloons', 'double_rainbow', 'blood_moon',
+];
+
+const ACTION_OPTIONS = [
+  ['', 'Default'],
+  ['toggle', 'Toggle Entity'],
+  ['more-info', 'More Info Popup'],
+  ['navigate', 'Navigate to View'],
+  ['call-service', 'Call Service'],
+  ['easter_egg', 'Play Easter Egg'],
+  ['toggle_fade', 'Toggle Fade Controls'],
+  ['none', 'None'],
+];
+
 class WeatherSceneryCardEditor extends HTMLElement {
   constructor() {
     super();
@@ -46,11 +71,41 @@ class WeatherSceneryCardEditor extends HTMLElement {
     this._hass = null;
     this._lovelace = null;
     this._bp = 'panel';
+    this._bpInitialized = false;
     this._selectedIdx = 0;
     this._drag = null;
     this._previewBox = null;
     this._activePreviewPreset = 'live';
     this._pickingCard = false;
+    this._widenedNodes = [];
+  }
+
+  _widenDialog(enable) {
+    try {
+      if (enable && window.innerWidth > 900) {
+        this._widenDialog(false);
+        let node = this;
+        for (let i = 0; i < 16 && node; i += 1) {
+          const root = node.getRootNode?.();
+          const host = root?.host;
+          if (!host) break;
+          if (['HUI-DIALOG-EDIT-CARD', 'HA-DIALOG', 'HA-WA-DIALOG', 'HA-ADAPTIVE-DIALOG'].includes(host.tagName)) {
+            DIALOG_WIDTH_PROPS.forEach(([k, v]) => host.style.setProperty(k, v));
+            this._widenedNodes.push(host);
+            host.shadowRoot?.querySelectorAll('ha-dialog, ha-wa-dialog, ha-adaptive-dialog, wa-dialog').forEach((inner) => {
+              DIALOG_WIDTH_PROPS.forEach(([k, v]) => inner.style.setProperty(k, v));
+              this._widenedNodes.push(inner);
+            });
+          }
+          node = host;
+        }
+      } else if (!enable && this._widenedNodes.length) {
+        this._widenedNodes.forEach((el) => {
+          DIALOG_WIDTH_PROPS.forEach(([k]) => el.style.removeProperty(k));
+        });
+        this._widenedNodes = [];
+      }
+    } catch (_) {}
   }
 
   connectedCallback() {
@@ -66,9 +121,12 @@ class WeatherSceneryCardEditor extends HTMLElement {
     if (pHass) this._hass = pHass;
     if (pLl) this._lovelace = pLl;
     if (pCfg) this.setConfig(pCfg);
+    this._widenDialog(true);
+    window.requestAnimationFrame(() => this._widenDialog(true));
   }
 
   disconnectedCallback() {
+    this._widenDialog(false);
     this._activePreviewPreset = 'live';
     window.dispatchEvent(new CustomEvent('wsp-preview', { detail: { preset: 'live', bp: '' } }));
   }
@@ -86,8 +144,11 @@ class WeatherSceneryCardEditor extends HTMLElement {
     if (!this._config.grid.tablet) this._config.grid.tablet = { cols: 5, rows: 3 };
     if (!this._config.grid.desktop) this._config.grid.desktop = { cols: 6, rows: 4 };
     if (!Array.isArray(this._config.tiles)) this._config.tiles = [];
-    if (this._config.grid.lock_breakpoint && ['panel', 'tablet', 'desktop'].includes(this._config.grid.lock_breakpoint)) {
-      this._bp = this._config.grid.lock_breakpoint;
+    if (!this._bpInitialized) {
+      this._bpInitialized = true;
+      if (this._config.grid.lock_breakpoint && ['panel', 'tablet', 'desktop'].includes(this._config.grid.lock_breakpoint)) {
+        this._bp = this._config.grid.lock_breakpoint;
+      }
     }
     if (this._selectedIdx >= this._config.tiles.length) {
       this._selectedIdx = Math.max(0, this._config.tiles.length - 1);
@@ -205,6 +266,7 @@ class WeatherSceneryCardEditor extends HTMLElement {
       ];
     }
     this._selectedIdx = 0;
+    window.dispatchEvent(new CustomEvent('wsp-preview', { detail: { bp: this._bp } }));
     this._emit();
     this._render();
   }
@@ -526,6 +588,7 @@ class WeatherSceneryCardEditor extends HTMLElement {
           <div class="field"><label>Status Dot Entity (optional)</label><input list="wsp-all-ent" class="t-in" data-k="indicator_entity" value="${esc(t.indicator_entity || '')}" /></div>
           <div class="field"><label>Party Mode Entity (optional)</label><input list="wsp-all-ent" class="t-in" data-k="party_entity" value="${esc(t.party_entity || '')}" /></div>
           <div class="field"><label>Party Turn-Off Entity</label><input list="wsp-all-ent" class="t-in" data-k="party_off_entity" value="${esc(t.party_off_entity || '')}" /></div>
+          <div class="field"><label>Media Title Entity (optional)</label><input list="wsp-media-ent" class="t-in" data-k="media_entity" value="${esc(t.media_entity || '')}" /></div>
         </div>
       `;
     } else if (tType === 'climate') {
@@ -561,16 +624,49 @@ class WeatherSceneryCardEditor extends HTMLElement {
       specificHtml = `
         <div class="checks" style="justify-content:space-between;align-items:center;">
           <label class="chk"><input type="checkbox" class="t-chk" data-k="glass" ${t.glass ? 'checked' : ''} /> Frosted Glass Frame</label>
-          <button type="button" class="btn" id="pick-ha-card-btn">${t.card && !this._pickingCard ? 'Change HA Card' : 'Cancel Picker'}</button>
+          ${t.card ? `<button type="button" class="btn" id="pick-ha-card-btn">${this._pickingCard ? 'Back to Card Editor' : 'Change HA Card'}</button>` : ''}
         </div>
         <div id="inner-card-host" style="margin-top:10px;border:1px solid var(--divider-color,rgba(255,255,255,0.14));border-radius:10px;padding:8px;background:rgba(0,0,0,0.16);"></div>
       `;
     } else {
+      const renderActRow = (kind, label) => {
+        const cfg = t[kind] || {};
+        const act = cfg.action || '';
+        let extra = '';
+        if (act === 'navigate') {
+          extra = `<div class="field"><label>${label} Path</label><input class="act-param" data-kind="${kind}" data-p="navigation_path" value="${esc(cfg.navigation_path || '')}" placeholder="/lounge-panel/bedroom" /></div>`;
+        } else if (act === 'call-service') {
+          extra = `<div class="field"><label>${label} Service</label><input class="act-param" data-kind="${kind}" data-p="service" value="${esc(cfg.service || '')}" placeholder="light.toggle" /></div>`;
+        } else if (act === 'easter_egg') {
+          extra = `
+            <div class="field">
+              <label>${label} Egg</label>
+              <select class="act-param" data-kind="${kind}" data-p="egg">
+                ${EGG_OPTIONS.map((e) => `<option value="${e}" ${(cfg.egg || 'ufo') === e ? 'selected' : ''}>${e}</option>`).join('')}
+              </select>
+            </div>
+          `;
+        }
+        return `
+          <div class="field">
+            <label>${label}</label>
+            <select class="act-sel" data-kind="${kind}">
+              ${ACTION_OPTIONS.map(([v, txt]) => `<option value="${v}" ${act === v ? 'selected' : ''}>${txt}</option>`).join('')}
+            </select>
+          </div>
+          ${extra}
+        `;
+      };
       specificHtml = `
         <div class="row">
           <div class="field"><label>Entity</label><input list="wsp-all-ent" class="t-in" data-k="entity" value="${esc(t.entity || '')}" /></div>
           <div class="field"><label>Name</label><input class="t-in" data-k="name" value="${esc(t.name || '')}" /></div>
-          <div class="field"><label>Icon</label><input class="t-in" data-k="icon" value="${esc(t.icon || 'mdi:lightbulb')}" /></div>
+          <div class="field"><label>Icon</label><input class="t-in" data-k="icon" value="${esc(t.icon || (tType === 'sensor' ? 'mdi:gauge' : 'mdi:lightbulb'))}" /></div>
+          <div class="field"><label>Subtitle (optional)</label><input class="t-in" data-k="subtitle" value="${esc(t.subtitle || '')}" /></div>
+        </div>
+        <div class="row">
+          ${renderActRow('tap_action', 'Tap Action')}
+          ${renderActRow('hold_action', 'Hold Action')}
         </div>
       `;
     }
@@ -904,6 +1000,31 @@ class WeatherSceneryCardEditor extends HTMLElement {
           if (!tile.extra_entities.length) delete tile.extra_entities;
           this._emit();
           this._render();
+        });
+      });
+      r.querySelectorAll('.act-sel').forEach((sel) => {
+        sel.addEventListener('change', (ev) => {
+          const kind = sel.dataset.kind;
+          const act = ev.target.value;
+          if (!act) delete tile[kind];
+          else {
+            const next = { action: act };
+            if (act === 'easter_egg') next.egg = tile[kind]?.egg || 'ufo';
+            if (act === 'navigate') next.navigation_path = tile[kind]?.navigation_path || '';
+            if (act === 'call-service') next.service = tile[kind]?.service || '';
+            tile[kind] = next;
+          }
+          this._emit();
+          this._render();
+        });
+      });
+      r.querySelectorAll('.act-param').forEach((inp) => {
+        inp.addEventListener('change', (ev) => {
+          const kind = inp.dataset.kind;
+          const p = inp.dataset.p;
+          tile[kind] = tile[kind] || {};
+          tile[kind][p] = ev.target.value.trim();
+          this._emit();
         });
       });
     }
