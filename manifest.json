@@ -1,6 +1,6 @@
 {
   "name": "weather-scenery-pack",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Composable live weather, cloud_coverage parallax, 3-tier precipitation & hail, lightning storms, aurora, sunbeams, fireflies, birds, seasonal 2-tree, 30-day lunar arc, rare Easter eggs, responsive grid overlay, and custom Lovelace card.",
   "custom_card": "dist/weather-scenery-card.js",
   "custom_card_editor": "dist/weather-scenery-card-editor.js",

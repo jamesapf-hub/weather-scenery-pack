@@ -137,12 +137,21 @@ class WeatherSceneryCard extends HTMLElement {
     this._resizeObserver = null;
   }
 
-  static async getConfigElement() {
+  static getConfigElement() {
+    const el = document.createElement('weather-scenery-card-editor');
     if (!customElements.get('weather-scenery-card-editor')) {
-      const url = new URL('./weather-scenery-card-editor.js', import.meta.url);
-      await import(url.href);
+      el._pendingConfig = null;
+      el._pendingHass = null;
+      el.setConfig = (cfg) => { el._pendingConfig = cfg; };
+      Object.defineProperty(el, 'hass', {
+        configurable: true,
+        set(h) { el._pendingHass = h; },
+        get() { return el._pendingHass; },
+      });
+      const url = new URL('./weather-scenery-card-editor.js?v=2.3.1', import.meta.url);
+      import(url.href).catch((err) => console.error('weather-scenery-card-editor load failed', err));
     }
-    return document.createElement('weather-scenery-card-editor');
+    return el;
   }
 
   static getStubConfig() {

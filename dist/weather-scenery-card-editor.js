@@ -42,7 +42,19 @@ class WeatherSceneryCardEditor extends HTMLElement {
     this._hass = null;
     this._bp = 'panel';
     this._selectedIdx = 0;
-    this._mergeStart = null;
+    this._drag = null;
+    this._previewBox = null;
+  }
+
+  connectedCallback() {
+    const pCfg = this._pendingConfig;
+    const pHass = this._pendingHass;
+    if (Object.prototype.hasOwnProperty.call(this, 'setConfig')) delete this.setConfig;
+    if (Object.prototype.hasOwnProperty.call(this, 'hass')) delete this.hass;
+    delete this._pendingConfig;
+    delete this._pendingHass;
+    if (pHass) this._hass = pHass;
+    if (pCfg) this.setConfig(pCfg);
   }
 
   setConfig(config) {
@@ -93,34 +105,28 @@ class WeatherSceneryCardEditor extends HTMLElement {
     return !Array.isArray(tile.only) || !tile.only.length || tile.only.includes(this._bp);
   }
 
-  _onCellClick(c, r) {
-    if (!this._mergeStart) {
-      this._mergeStart = { c, r };
-      this._render();
+  _pointToCell(gridEl, clientX, clientY, cols, rows) {
+    const rect = gridEl.getBoundingClientRect();
+    const rx = clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 0.9999);
+    const ry = clamp((clientY - rect.top) / Math.max(1, rect.height), 0, 0.9999);
+    return {
+      c: clamp(Math.floor(rx * cols) + 1, 1, cols),
+      r: clamp(Math.floor(ry * rows) + 1, 1, rows),
+    };
+  }
+
+  _updateGhost() {
+    const ghost = this.shadowRoot.querySelector('.g-ghost');
+    if (!ghost) return;
+    if (!this._previewBox) {
+      ghost.style.display = 'none';
       return;
     }
-    const c1 = Math.min(this._mergeStart.c, c);
-    const c2 = Math.max(this._mergeStart.c, c);
-    const r1 = Math.min(this._mergeStart.r, r);
-    const r2 = Math.max(this._mergeStart.r, r);
-    this._mergeStart = null;
-
-    const newTile = {
-      col: c1,
-      row: r1,
-      col_span: c2 - c1 + 1,
-      row_span: r2 - r1 + 1,
-      type: (c2 - c1 + 1) >= 2 && r1 === this._bpLayout().rows ? 'light_slider' : 'button',
-      name: 'New Widget',
-      icon: 'mdi:lightbulb',
-    };
-    if (this._bp !== 'panel' && !this._config.grid.lock_breakpoint) {
-      newTile.only = [this._bp];
-    }
-    this._config.tiles.push(newTile);
-    this._selectedIdx = this._config.tiles.length - 1;
-    this._emit();
-    this._render();
+    const { col, row, col_span, row_span } = this._previewBox;
+    ghost.style.display = 'flex';
+    ghost.style.gridColumn = `${col} / span ${col_span}`;
+    ghost.style.gridRow = `${row} / span ${row_span}`;
+    ghost.textContent = `${col_span}×${row_span}`;
   }
 
   _render() {
@@ -138,9 +144,8 @@ class WeatherSceneryCardEditor extends HTMLElement {
     const gridCellsHtml = [];
     for (let r = 1; r <= rows; r += 1) {
       for (let c = 1; c <= cols; c += 1) {
-        const isStart = this._mergeStart && this._mergeStart.c === c && this._mergeStart.r === r;
         gridCellsHtml.push(
-          `<button type="button" class="g-cell${isStart ? ' merge-start' : ''}" data-c="${c}" data-r="${r}" style="grid-column:${c};grid-row:${r};">${c},${r}</button>`
+          `<div class="g-cell" data-c="${c}" data-r="${r}" style="grid-column:${c};grid-row:${r};">${c},${r}</div>`
         );
       }
     }
@@ -156,11 +161,12 @@ class WeatherSceneryCardEditor extends HTMLElement {
       const bg = TYPE_COLORS[tType] || TYPE_COLORS.button;
       const active = idx === this._selectedIdx ? ' selected' : '';
       return `
-        <button type="button" class="g-tile${active}" data-idx="${idx}"
+        <div class="g-tile${active}" data-idx="${idx}"
           style="grid-column:${tc} / span ${cs};grid-row:${tr} / span ${rs};background:${bg};">
           <span class="gt-title">${esc(title)}</span>
           <span class="gt-meta">${cs}×${rs} · ${esc(TYPE_LABELS[tType] || tType)}</span>
-        </button>
+          <div class="gt-resize" data-idx="${idx}" title="Drag to stretch"></div>
+        </div>
       `;
     }).join('');
 
@@ -170,9 +176,7 @@ class WeatherSceneryCardEditor extends HTMLElement {
     const dlLight = `<datalist id="wsp-light-ent">${lightEntities.map((e) => `<option value="${esc(e)}"></option>`).join('')}</datalist>`;
 
     const aspectPreview = this._bp === 'panel' ? '1 / 1' : this._bp === 'tablet' ? '5 / 3' : '16 / 10';
-    const mergeHint = this._mergeStart
-      ? `Merging from (${this._mergeStart.c},${this._mergeStart.r}) — click end square to create merged widget (or click Cancel)`
-      : 'Click a widget to edit, or click two empty squares to merge & add a new widget.';
+    const mergeHint = 'Drag a widget to move it, drag its bottom-right corner to stretch it, or drag across empty squares to create a merged widget.';
 
     this.shadowRoot.innerHTML = `
       <style>
@@ -218,6 +222,8 @@ class WeatherSceneryCardEditor extends HTMLElement {
           max-height: 290px;
           width: 100%;
           box-sizing: border-box;
+          touch-action: none;
+          user-select: none;
         }
         .g-cell {
           border: 1px dashed rgba(255,255,255,0.22);
@@ -226,20 +232,20 @@ class WeatherSceneryCardEditor extends HTMLElement {
           color: rgba(255,255,255,0.45);
           font-size: 10px;
           font-weight: 600;
-          cursor: pointer;
+          cursor: crosshair;
           display: flex;
           align-items: flex-start;
           justify-content: flex-end;
           padding: 4px 6px;
         }
-        .g-cell:hover { border-color: rgba(56,189,248,0.7); background: rgba(56,189,248,0.10); }
-        .g-cell.merge-start { border: 2px solid #38bdf8; background: rgba(56,189,248,0.22); color: #e0f2fe; }
+        .g-cell:hover { border-color: rgba(56,189,248,0.65); background: rgba(56,189,248,0.08); }
         .g-tile {
+          position: relative;
           z-index: 2;
           border: 1px solid rgba(255,255,255,0.28);
           border-radius: 10px;
           color: #f8fafc;
-          cursor: pointer;
+          cursor: grab;
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -249,7 +255,34 @@ class WeatherSceneryCardEditor extends HTMLElement {
           text-align: center;
           overflow: hidden;
         }
+        .g-tile:active { cursor: grabbing; }
         .g-tile.selected { border: 2px solid #38bdf8; box-shadow: 0 0 0 2px rgba(56,189,248,0.30); }
+        .gt-resize {
+          position: absolute;
+          right: 3px;
+          bottom: 3px;
+          width: 16px;
+          height: 16px;
+          cursor: nwse-resize;
+          border-right: 3px solid rgba(255,255,255,0.75);
+          border-bottom: 3px solid rgba(255,255,255,0.75);
+          border-bottom-right-radius: 4px;
+          opacity: 0.85;
+        }
+        .gt-resize:hover { border-color: #38bdf8; opacity: 1; }
+        .g-ghost {
+          z-index: 5;
+          display: none;
+          align-items: center;
+          justify-content: center;
+          border: 2px dashed #38bdf8;
+          background: rgba(56, 189, 248, 0.24);
+          border-radius: 10px;
+          color: #e0f2fe;
+          font-size: 13px;
+          font-weight: 700;
+          pointer-events: none;
+        }
         .gt-title { font-size: 12px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .gt-meta { font-size: 10px; opacity: 0.8; }
         .pill-row { display: grid; grid-template-columns: 1.5fr 1fr 1fr auto; gap: 6px; align-items: end; margin-top: 6px; }
@@ -279,11 +312,11 @@ class WeatherSceneryCardEditor extends HTMLElement {
           </div>
           <div class="hint">
             <span>${esc(mergeHint)}</span>
-            ${this._mergeStart ? '<button type="button" class="btn" id="cancel-merge">Cancel</button>' : ''}
           </div>
-          <div class="mini-grid">
+          <div class="mini-grid" id="mini-grid">
             ${gridCellsHtml.join('')}
             ${tileBlocksHtml}
+            <div class="g-ghost"></div>
           </div>
         </div>
 
@@ -451,27 +484,141 @@ class WeatherSceneryCardEditor extends HTMLElement {
     r.querySelectorAll('.seg button[data-bp]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this._bp = btn.dataset.bp;
-        this._mergeStart = null;
+        this._drag = null;
+        this._previewBox = null;
         this._render();
       });
     });
 
-    r.querySelectorAll('.g-cell').forEach((cell) => {
-      cell.addEventListener('click', () => this._onCellClick(Number(cell.dataset.c), Number(cell.dataset.r)));
-    });
+    const gridEl = r.querySelector('#mini-grid');
+    if (gridEl) {
+      const { cols, rows } = this._bpLayout();
 
-    r.querySelectorAll('.g-tile').forEach((tb) => {
-      tb.addEventListener('click', () => {
-        this._mergeStart = null;
-        this._selectedIdx = Number(tb.dataset.idx);
-        this._render();
+      const onMove = (ev) => {
+        if (!this._drag) return;
+        const pt = this._pointToCell(gridEl, ev.clientX, ev.clientY, cols, rows);
+        const d = this._drag;
+        if (d.mode === 'resize') {
+          const cs = clamp(pt.c - d.originCol + 1, 1, cols - d.originCol + 1);
+          const rs = clamp(pt.r - d.originRow + 1, 1, rows - d.originRow + 1);
+          this._previewBox = { col: d.originCol, row: d.originRow, col_span: cs, row_span: rs };
+        } else if (d.mode === 'move') {
+          const dc = pt.c - d.startC;
+          const dr = pt.r - d.startR;
+          if (dc !== 0 || dr !== 0) d.moved = true;
+          const nextCol = clamp(d.originCol + dc, 1, cols - d.colSpan + 1);
+          const nextRow = clamp(d.originRow + dr, 1, rows - d.rowSpan + 1);
+          this._previewBox = { col: nextCol, row: nextRow, col_span: d.colSpan, row_span: d.rowSpan };
+        } else if (d.mode === 'create') {
+          const c1 = Math.min(d.startC, pt.c);
+          const c2 = Math.max(d.startC, pt.c);
+          const r1 = Math.min(d.startR, pt.r);
+          const r2 = Math.max(d.startR, pt.r);
+          this._previewBox = { col: c1, row: r1, col_span: c2 - c1 + 1, row_span: r2 - r1 + 1 };
+        }
+        this._updateGhost();
+      };
+
+      const onUp = () => {
+        if (!this._drag) return;
+        const d = this._drag;
+        const box = this._previewBox;
+        this._drag = null;
+        this._previewBox = null;
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+
+        if (d.mode === 'resize' && box) {
+          const t = this._config.tiles[d.idx];
+          if (t) {
+            t.col = box.col;
+            t.row = box.row;
+            t.col_span = box.col_span;
+            t.row_span = box.row_span;
+            this._emit();
+          }
+          this._render();
+        } else if (d.mode === 'move') {
+          this._selectedIdx = d.idx;
+          if (d.moved && box) {
+            const t = this._config.tiles[d.idx];
+            if (t) {
+              t.col = box.col;
+              t.row = box.row;
+              this._emit();
+            }
+          }
+          this._render();
+        } else if (d.mode === 'create' && box) {
+          const newTile = {
+            col: box.col,
+            row: box.row,
+            col_span: box.col_span,
+            row_span: box.row_span,
+            type: box.col_span >= 2 && box.row === rows ? 'light_slider' : 'button',
+            name: 'New Widget',
+            icon: 'mdi:lightbulb',
+          };
+          if (this._bp !== 'panel' && !this._config.grid.lock_breakpoint) {
+            newTile.only = [this._bp];
+          }
+          this._config.tiles.push(newTile);
+          this._selectedIdx = this._config.tiles.length - 1;
+          this._emit();
+          this._render();
+        }
+      };
+
+      r.querySelectorAll('.gt-resize').forEach((handle) => {
+        handle.addEventListener('pointerdown', (ev) => {
+          ev.stopPropagation();
+          ev.preventDefault();
+          const idx = Number(handle.dataset.idx);
+          const t = this._config.tiles[idx];
+          if (!t) return;
+          this._selectedIdx = idx;
+          const tc = resolveCoord(t.col ?? 1, cols);
+          const tr = resolveCoord(t.row ?? 1, rows);
+          this._drag = { mode: 'resize', idx, originCol: tc, originRow: tr };
+          this._previewBox = { col: tc, row: tr, col_span: clamp(Number(t.col_span || 1), 1, cols - tc + 1), row_span: clamp(Number(t.row_span || 1), 1, rows - tr + 1) };
+          this._updateGhost();
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
       });
-    });
 
-    r.querySelector('#cancel-merge')?.addEventListener('click', () => {
-      this._mergeStart = null;
-      this._render();
-    });
+      r.querySelectorAll('.g-tile').forEach((tb) => {
+        tb.addEventListener('pointerdown', (ev) => {
+          if (ev.target.closest('.gt-resize')) return;
+          ev.preventDefault();
+          const idx = Number(tb.dataset.idx);
+          const t = this._config.tiles[idx];
+          if (!t) return;
+          const pt = this._pointToCell(gridEl, ev.clientX, ev.clientY, cols, rows);
+          const tc = resolveCoord(t.col ?? 1, cols);
+          const tr = resolveCoord(t.row ?? 1, rows);
+          const cs = clamp(Number(t.col_span || 1), 1, cols - tc + 1);
+          const rs = clamp(Number(t.row_span || 1), 1, rows - tr + 1);
+          this._drag = { mode: 'move', idx, startC: pt.c, startR: pt.r, originCol: tc, originRow: tr, colSpan: cs, rowSpan: rs, moved: false };
+          this._previewBox = { col: tc, row: tr, col_span: cs, row_span: rs };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+      });
+
+      r.querySelectorAll('.g-cell').forEach((cell) => {
+        cell.addEventListener('pointerdown', (ev) => {
+          ev.preventDefault();
+          const c = Number(cell.dataset.c);
+          const rIdx = Number(cell.dataset.r);
+          this._drag = { mode: 'create', startC: c, startR: rIdx };
+          this._previewBox = { col: c, row: rIdx, col_span: 1, row_span: 1 };
+          this._updateGhost();
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+      });
+    }
 
     r.querySelector('#add-tile-btn')?.addEventListener('click', () => {
       const { rows } = this._bpLayout();
