@@ -9,18 +9,34 @@ const FIREWORK_VARIANTS = [
 
 const LIGHTNING_VARIANTS = ['lightning_bolt_1', 'lightning_bolt_2'];
 
+const EASTER_EGG_SLUGS = new Set([
+  'ufo', 'wolf', 'santa', 'witch', 'iss', 'balloon', 'jet',
+  'owl', 'fox', 'kite', 'lanterns', 'balloons', 'double_rainbow', 'blood_moon',
+]);
+
+const EGG_STORAGE_KEY = 'wsp_last_egg_ts';
+
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
 }
 
-function computeLunarDay(date = new Date()) {
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function computeLunarDayNumber(date = new Date()) {
   const syn = 2551442.861;
   const epochSec = 947182440;
-  const nowSec = date.getTime() / 1000;
-  const modSec = (((nowSec - epochSec) % syn) + syn) % syn;
-  const ageDays = modSec / 86400;
-  const dayIndex = Math.round(ageDays) % 30;
-  return `day_${String(dayIndex).padStart(2, '0')}`;
+  const modSec = (((date.getTime() / 1000 - epochSec) % syn) + syn) % syn;
+  return Math.round(modSec / 86400) % 30;
+}
+
+function computeLunarDay(date = new Date()) {
+  return `day_${String(computeLunarDayNumber(date)).padStart(2, '0')}`;
 }
 
 function computeMoonArcProgress(date = new Date()) {
@@ -38,6 +54,19 @@ function isHolidayFireworksNight(date = new Date(), elevation = -15) {
   const isJuly4 = (m === 7 && d === 4 && h >= 19) || (m === 7 && d === 5 && h < 2);
   const isNov5 = (m === 11 && d === 5 && h >= 17) || (m === 11 && d === 6 && h < 1);
   return isNye || isJuly4 || isNov5;
+}
+
+function isMeteorShowerNight(date = new Date(), elevation = -15) {
+  if (elevation >= -6) return false;
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  return (m === 8 && (d === 12 || d === 13)) || (m === 12 && (d === 13 || d === 14));
+}
+
+function isBirthdayDate(date, birthdays = []) {
+  if (!Array.isArray(birthdays) || !birthdays.length) return false;
+  const mmdd = `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  return birthdays.includes(mmdd);
 }
 
 function getSeasonalTree(date, tempC, cond) {
@@ -67,6 +96,18 @@ function getTwilightGradient(elev) {
   return `linear-gradient(180deg, rgba(251,146,60,${alpha}) 0%, rgba(253,186,116,${(Number(alpha) * 0.7).toFixed(2)}) 58%, transparent 100%)`;
 }
 
+function getWeatherLabel(cond) {
+  if (cond === 'partlycloudy') return 'Partly Cloudy';
+  if (cond === 'clear-night') return 'Clear';
+  return String(cond || 'sunny').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function resolveGridCoord(val, maxSlots) {
+  const n = Number(val || 1);
+  if (n < 0) return Math.max(1, maxSlots + 1 + n);
+  return clamp(n, 1, maxSlots);
+}
+
 class WeatherSceneryCard extends HTMLElement {
   constructor() {
     super();
@@ -75,11 +116,24 @@ class WeatherSceneryCard extends HTMLElement {
     this._hass = null;
     this._fireworkTimers = new Set();
     this._lightningTimers = new Set();
+    this._easterTimers = new Set();
+    this._meteorBoostTimers = new Set();
     this._fireworksActive = false;
     this._lightningActive = false;
+    this._meteorBoostActive = false;
     this._lastFirework = '';
     this._lastRenderKey = '';
     this._currentBackdropSrc = '';
+    this._activeEgg = null;
+    this._eggExpiresAt = 0;
+    this._lastWakeState = null;
+    this._lastPreviewEntityState = null;
+    this._lastAutoRollAt = 0;
+    this._stageWidth = 480;
+    this._breakpoint = 'panel';
+    this._tileRecords = [];
+    this._clockTimer = null;
+    this._resizeObserver = null;
   }
 
   static getStubConfig() {
@@ -90,6 +144,17 @@ class WeatherSceneryCard extends HTMLElement {
       hemisphere: 'north',
       asset_base: '/local/weather_scenes',
       show_hud: true,
+      easter_eggs: {
+        enabled: true,
+        chance: 0.02,
+        cooldown_hours: 4,
+      },
+      grid: {
+        panel: { cols: 3, rows: 3 },
+        tablet: { cols: 5, rows: 3 },
+        desktop: { cols: 6, rows: 4 },
+      },
+      tiles: [],
     };
   }
 
@@ -98,6 +163,8 @@ class WeatherSceneryCard extends HTMLElement {
       throw new Error('weather_entity is required in weather-scenery-card config');
     }
     const aspect = config.aspect_ratio || '1:1';
+    const eggsCfg = config.easter_eggs || {};
+    const gridCfg = config.grid || {};
     this._config = {
       weather_entity: config.weather_entity,
       sun_entity: config.sun_entity || 'sun.sun',
@@ -110,32 +177,112 @@ class WeatherSceneryCard extends HTMLElement {
       show_hud: config.show_hud !== false,
       show_horizon_lights: config.show_horizon_lights !== false,
       enable_fireworks: config.enable_fireworks !== false,
+      easter_eggs: {
+        enabled: eggsCfg.enabled !== false,
+        chance: clamp(Number(eggsCfg.chance ?? 0.02), 0, 1),
+        cooldown_hours: Math.max(0, Number(eggsCfg.cooldown_hours ?? 4)),
+        wake_entity: eggsCfg.wake_entity || '',
+        party_entity: eggsCfg.party_entity || '',
+        preview_entity: eggsCfg.preview_entity || '',
+        preview_egg: String(eggsCfg.preview_egg || '').toLowerCase(),
+        birthdays: Array.isArray(eggsCfg.birthdays) ? eggsCfg.birthdays : [],
+      },
+      grid: {
+        panel: { cols: Number(gridCfg.panel?.cols || 3), rows: Number(gridCfg.panel?.rows || 3) },
+        tablet: { cols: Number(gridCfg.tablet?.cols || 5), rows: Number(gridCfg.tablet?.rows || 3) },
+        desktop: { cols: Number(gridCfg.desktop?.cols || 6), rows: Number(gridCfg.desktop?.rows || 4) },
+        gap: gridCfg.gap || '10px',
+        padding: gridCfg.padding || '14px',
+        fade_entity: gridCfg.fade_entity || '',
+        tap_sky_toggles_fade: gridCfg.tap_sky_toggles_fade !== false,
+      },
+      tiles: Array.isArray(config.tiles) ? config.tiles : [],
     };
+    this._root = null;
+    this._lastRenderKey = '';
     this._ensureShell();
+    this._buildGrid();
     this._render();
   }
 
   set hass(hass) {
     this._hass = hass;
+    this._tileRecords.forEach((rec) => {
+      if (rec.cardEl) rec.cardEl.hass = hass;
+    });
+    this._updateGridStates();
     this._render();
   }
 
   connectedCallback() {
     this._ensureShell();
+    this._setupObservers();
+    this._buildGrid();
     this._render();
+    this._checkUrlEgg();
   }
 
   disconnectedCallback() {
     this._stopFireworks();
     this._stopLightning();
+    this._stopMeteorBoost();
+    this._clearEasterTimers();
+    if (this._clockTimer) {
+      window.clearInterval(this._clockTimer);
+      this._clockTimer = null;
+    }
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
+    }
   }
 
   getCardSize() {
     return this._config.aspect_ratio === '16:9' ? 4 : 6;
   }
 
+  triggerEasterEgg(slug) {
+    const clean = String(slug || '').toLowerCase().trim();
+    if (!EASTER_EGG_SLUGS.has(clean)) return false;
+    this._playEasterEgg(clean, true);
+    return true;
+  }
+
   _asset(relPath) {
     return `${this._config.asset_base}/${relPath}`;
+  }
+
+  _setupObservers() {
+    if (!this._root) return;
+    if (!this._resizeObserver && typeof ResizeObserver !== 'undefined') {
+      this._resizeObserver = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const w = entry.contentRect.width || 480;
+          const nextBp = w <= 540 ? 'panel' : w <= 920 ? 'tablet' : 'desktop';
+          this._stageWidth = w;
+          if (nextBp !== this._breakpoint) {
+            this._breakpoint = nextBp;
+            this._buildGrid();
+            this._updateGridStates();
+          }
+        }
+      });
+      this._resizeObserver.observe(this._root);
+    }
+    if (!this._clockTimer) {
+      this._clockTimer = window.setInterval(() => this._updateClockTiles(), 15000);
+    }
+  }
+
+  _checkUrlEgg() {
+    try {
+      const p = new URLSearchParams(window.location.search).get('easter_egg');
+      if (p && EASTER_EGG_SLUGS.has(p.toLowerCase())) {
+        this._playEasterEgg(p.toLowerCase(), true);
+      }
+    } catch (_) {
+      // Ignore restricted URL contexts
+    }
   }
 
   _ensureShell() {
@@ -165,15 +312,14 @@ class WeatherSceneryCard extends HTMLElement {
         }
         .layer { position: absolute; inset: 0; pointer-events: none; }
         .backdrop { width: 100%; height: 100%; object-fit: cover; object-position: ${aspect === '16:9' ? '50% 62%' : '50% 50%'}; transition: opacity 0.75s ease, filter 0.75s ease; }
-        .backdrop-prev { opacity: 1; z-index: 0; }
-        .backdrop-cur { opacity: 1; z-index: 0; }
+        .backdrop-prev, .backdrop-cur { opacity: 1; z-index: 0; }
         .vignette { background: linear-gradient(180deg, rgba(6,10,18,0.10) 0%, rgba(6,10,18,0.03) 48%, rgba(6,10,18,0.22) 100%); z-index: 0; }
         .twilight { z-index: 0; transition: background 0.6s ease; }
         .celestial { position: absolute; pointer-events: none; z-index: 1; transition: left 0.4s ease, top 0.4s ease, filter 0.4s ease; }
-        .moon-glow { filter: drop-shadow(0 0 14px rgba(210,232,255,0.88)); }
         .sun-horizon { -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 48%, transparent 66%); mask-image: linear-gradient(180deg, #000 0%, #000 48%, transparent 66%); }
         .stars { top: 0; left: 0; width: 100%; height: 46%; background-size: 100% 100%; background-repeat: no-repeat; z-index: 2; animation: wspTwinkle 5.5s ease-in-out infinite; }
         .meteor { top: 0; left: 0; width: 100%; height: 46%; background-size: 100% 100%; background-repeat: no-repeat; z-index: 2; animation: wspMeteor 18s linear infinite; }
+        .meteor.boost { animation-duration: 6s; }
         .aurora { top: 0; left: 0; width: 100%; height: 50%; background-size: 100% 100%; background-repeat: no-repeat; z-index: 2; mix-blend-mode: screen; animation: wspAurora 14s ease-in-out infinite; }
         .clouds { background-size: 100% 50%, 100% 50%; background-repeat: repeat-x, repeat-x; z-index: 2; transition: opacity 0.6s ease, filter 0.6s ease; animation: wspClouds 64s linear infinite; }
         .trees { width: 100%; height: 100%; object-fit: cover; object-position: ${aspect === '16:9' ? '50% 76%' : '50% 50%'}; z-index: 3; transition: filter 0.5s ease; }
@@ -189,11 +335,121 @@ class WeatherSceneryCard extends HTMLElement {
         .fw-burst { position: absolute; pointer-events: none; z-index: 2; mix-blend-mode: screen; animation: wspFirework 1.85s cubic-bezier(0.16, 0.84, 0.38, 1) forwards; }
         .bolt { position: absolute; top: 0; width: 24%; height: 68%; object-fit: contain; pointer-events: none; z-index: 2; mix-blend-mode: screen; animation: wspBolt 0.55s ease-out forwards; }
         .sheet-flash { background: radial-gradient(circle at 50% 20%, rgba(224,242,254,0.48), transparent 72%); z-index: 2; animation: wspFlash 0.55s ease-out forwards; }
+        .rainbow-double { position: absolute; inset: -4% -6% auto -6%; height: 62%; object-fit: contain; opacity: 0.32; filter: hue-rotate(18deg) blur(0.6px); transform: scaleX(-1); pointer-events: none; z-index: 2; }
+        .party-tint { z-index: 2; mix-blend-mode: screen; opacity: 0.42; background: radial-gradient(circle at 25% 18%, rgba(244,114,182,0.28), transparent 48%), radial-gradient(circle at 78% 22%, rgba(56,189,248,0.26), transparent 48%); animation: wspParty 6s ease-in-out infinite; }
+
+        /* Easter Egg Actors */
+        .egg-layer { z-index: 3; overflow: hidden; }
+        .egg-ufo { position: absolute; top: 14%; left: 0; width: 17%; aspect-ratio: 120 / 96; animation: wspUfo 11s cubic-bezier(0.35, 0.05, 0.25, 1) forwards; }
+        .egg-santa { position: absolute; top: 13%; left: 0; width: 28%; animation: wspFlyLeft 16s linear forwards; }
+        .egg-witch { position: absolute; top: 16%; left: 0; width: 22%; animation: wspFlyRight 14s linear forwards; }
+        .egg-iss { position: absolute; top: 11%; left: 0; width: 5.5%; mix-blend-mode: screen; animation: wspIss 12s linear forwards; }
+        .egg-balloon { position: absolute; top: 18%; left: 0; width: 11%; animation: wspBalloon 20s linear forwards; }
+        .egg-jet { position: absolute; top: 10%; left: 0; width: 32%; opacity: 0.88; animation: wspJet 11s linear forwards; }
+        .egg-owl { position: absolute; top: 19%; left: 0; width: 13%; animation: wspOwl 10s ease-in-out forwards; }
+        .egg-kite { position: absolute; top: 15%; left: 66%; width: 11%; transform-origin: top center; animation: wspKite 16s ease-in-out forwards; }
+        .egg-hill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: ${aspect === '16:9' ? '50% 76%' : '50% 50%'}; animation: wspFadeHold 22s ease-in-out forwards; }
+        .egg-fox { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: ${aspect === '16:9' ? '50% 76%' : '50% 50%'}; animation: wspFadeHold 14s ease-in-out forwards; }
+        .egg-lanterns { position: absolute; inset: 0; width: 100%; height: 68%; object-fit: cover; mix-blend-mode: screen; animation: wspRiseSoft 16s ease-in-out forwards; }
+        .egg-balloons { position: absolute; inset: 0; width: 100%; height: 78%; object-fit: cover; animation: wspRiseSoft 20s ease-in-out forwards; }
+
+        /* Classic HUD (shown when no tiles array is configured) */
         .hud { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: space-between; padding: 18px; color: #ffffff; pointer-events: none; }
         .hud-top { text-align: center; padding-top: 16px; text-shadow: 0 2px 14px rgba(2,6,23,0.78), 0 1px 3px rgba(2,6,23,0.65); }
         .temp { font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
         .cond { margin-top: 6px; font-size: 13px; font-weight: 600; opacity: 0.94; }
         .frost-pill { align-self: center; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #e0f2fe; background: rgba(186,230,253,0.16); border: 1px solid rgba(186,230,253,0.36); }
+
+        /* Responsive Dynamic Grid Overlay */
+        .grid-overlay {
+          position: absolute;
+          inset: 0;
+          z-index: 10;
+          display: grid;
+          box-sizing: border-box;
+          pointer-events: none;
+        }
+        .tile-slot {
+          min-width: 0;
+          min-height: 0;
+          display: flex;
+          align-items: stretch;
+          justify-content: stretch;
+          pointer-events: auto;
+          transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+        .tile-slot.faded {
+          opacity: 0;
+          transform: translateY(6px);
+          pointer-events: none;
+        }
+        .tile-btn {
+          width: 100%;
+          height: 100%;
+          border: 1px solid rgba(255,255,255,0.18);
+          border-radius: 16px;
+          background: rgba(15, 23, 42, 0.42);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          color: #f8fafc;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          padding: 8px 6px;
+          cursor: pointer;
+          box-sizing: border-box;
+          text-align: center;
+          box-shadow: 0 6px 20px rgba(2,6,23,0.30);
+          transition: background 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
+        }
+        .tile-btn:active { transform: scale(0.96); }
+        .tile-btn.active {
+          background: rgba(251, 191, 36, 0.24);
+          border-color: rgba(253, 224, 71, 0.55);
+          box-shadow: 0 6px 22px rgba(251, 191, 36, 0.22);
+        }
+        .tile-btn ha-icon { --mdc-icon-size: 24px; color: inherit; }
+        .tile-btn.active ha-icon { color: #fde047; }
+        .tile-label { font-size: 12px; font-weight: 600; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tile-sub { font-size: 10.5px; opacity: 0.76; line-height: 1; }
+        .tile-hud {
+          width: 100%;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          color: #ffffff;
+          text-align: center;
+          text-shadow: 0 2px 14px rgba(2,6,23,0.78), 0 1px 3px rgba(2,6,23,0.65);
+          cursor: pointer;
+        }
+        .tile-hud .t-temp { font-size: clamp(32px, 8vw, 48px); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+        .tile-hud .t-cond { margin-top: 5px; font-size: 12.5px; font-weight: 600; opacity: 0.94; }
+        .tile-hud .t-frost { margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 700; color: #e0f2fe; background: rgba(186,230,253,0.16); border: 1px solid rgba(186,230,253,0.36); }
+        .tile-clock {
+          width: 100%;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          color: #ffffff;
+          text-shadow: 0 2px 14px rgba(2,6,23,0.78);
+        }
+        .tile-clock .c-time { font-size: clamp(24px, 5.5vw, 38px); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+        .tile-clock .c-date { margin-top: 4px; font-size: 12px; font-weight: 600; opacity: 0.88; }
+        .tile-card-wrap { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; }
+        .tile-card-wrap.glass {
+          border-radius: 16px;
+          background: rgba(15, 23, 42, 0.42);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          border: 1px solid rgba(255,255,255,0.16);
+          padding: 4px;
+          box-sizing: border-box;
+        }
+
         @keyframes wspClouds { 0% { background-position: 0% 8px, -33% 26px; } 100% { background-position: 100% 8px, 167% 26px; } }
         @keyframes wspTwinkle { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
         @keyframes wspMeteor { 0% { opacity: 0; transform: translate3d(52%, -32%, 0); } 5% { opacity: 1; } 14% { opacity: 0.85; transform: translate3d(-46%, 30%, 0); } 16%, 100% { opacity: 0; transform: translate3d(-46%, 30%, 0); } }
@@ -208,6 +464,17 @@ class WeatherSceneryCard extends HTMLElement {
         @keyframes wspFirework { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.14); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); } 65% { opacity: 0.92; transform: translate(-50%, -44%) scale(1.06); } 100% { opacity: 0; transform: translate(-50%, -34%) scale(1.16); } }
         @keyframes wspBolt { 0% { opacity: 0; } 12% { opacity: 1; } 24% { opacity: 0.25; } 36% { opacity: 0.96; } 100% { opacity: 0; } }
         @keyframes wspFlash { 0% { opacity: 0; } 12% { opacity: 0.92; } 34% { opacity: 0.4; } 100% { opacity: 0; } }
+        @keyframes wspParty { 0%, 100% { opacity: 0.25; filter: hue-rotate(0deg); } 50% { opacity: 0.55; filter: hue-rotate(45deg); } }
+        @keyframes wspUfo { 0% { opacity: 0; transform: translate3d(-120%, 6%, 0) scale(0.75); } 16% { opacity: 1; transform: translate3d(210%, 0%, 0) scale(1); } 48% { opacity: 1; transform: translate3d(235%, 2%, 0) scale(1.04); } 66% { opacity: 1; transform: translate3d(220%, -2%, 0) scale(1); } 100% { opacity: 0; transform: translate3d(680%, -18%, 0) scale(0.5); } }
+        @keyframes wspFlyLeft { 0% { opacity: 0; transform: translate3d(420%, 8%, 0); } 8%, 90% { opacity: 0.96; } 100% { opacity: 0; transform: translate3d(-140%, -14%, 0); } }
+        @keyframes wspFlyRight { 0% { opacity: 0; transform: translate3d(-130%, 6%, 0); } 8%, 90% { opacity: 0.94; } 100% { opacity: 0; transform: translate3d(480%, -10%, 0); } }
+        @keyframes wspIss { 0% { opacity: 0; transform: translate3d(-120%, 140%, 0); } 10%, 90% { opacity: 0.95; } 100% { opacity: 0; transform: translate3d(1900%, -90%, 0); } }
+        @keyframes wspBalloon { 0% { opacity: 0; transform: translate3d(-120%, 16%, 0); } 10%, 90% { opacity: 0.92; } 50% { transform: translate3d(380%, -10%, 0); } 100% { opacity: 0; transform: translate3d(960%, 8%, 0); } }
+        @keyframes wspJet { 0% { opacity: 0; transform: translate3d(-120%, 10%, 0); } 10%, 88% { opacity: 0.88; } 100% { opacity: 0; transform: translate3d(380%, -8%, 0); } }
+        @keyframes wspOwl { 0% { opacity: 0; transform: translate3d(-110%, 12%, 0); } 15%, 85% { opacity: 0.92; } 100% { opacity: 0; transform: translate3d(820%, -14%, 0); } }
+        @keyframes wspKite { 0% { opacity: 0; transform: translate3d(-20%, 24%, 0) rotate(-6deg); } 15% { opacity: 0.92; } 50% { transform: translate3d(18%, -10%, 0) rotate(8deg); } 85% { opacity: 0.92; } 100% { opacity: 0; transform: translate3d(38%, 12%, 0) rotate(-4deg); } }
+        @keyframes wspFadeHold { 0% { opacity: 0; } 12%, 85% { opacity: 0.94; } 100% { opacity: 0; } }
+        @keyframes wspRiseSoft { 0% { opacity: 0; transform: translateY(14%); } 15%, 84% { opacity: 0.90; } 100% { opacity: 0; transform: translateY(-16%); } }
       </style>
       <div class="stage">
         <img class="layer backdrop backdrop-prev" alt="" />
@@ -215,16 +482,19 @@ class WeatherSceneryCard extends HTMLElement {
         <div class="layer vignette"></div>
         <div class="layer twilight"></div>
         <div class="layer fx-flash" style="display:none"></div>
-        <img class="celestial cel-moon moon-glow" alt="" style="display:none" />
+        <img class="celestial cel-moon" alt="" style="display:none" />
         <img class="celestial cel-sun" alt="" style="display:none" />
         <div class="layer aurora" style="display:none"></div>
+        <div class="layer party-tint" style="display:none"></div>
         <div class="layer stars" style="display:none"></div>
         <div class="layer meteor" style="display:none"></div>
         <img class="layer sun-rays" alt="" style="display:none; z-index:2; opacity:0.65;" />
         <img class="layer rainbow" alt="" style="display:none; z-index:2; height:58%; object-fit:contain;" />
+        <img class="rainbow-double" alt="" style="display:none" />
         <div class="layer birds" style="display:none"></div>
         <div class="layer clouds" style="display:none"></div>
         <div class="layer fx-dynamic" style="z-index:2"></div>
+        <div class="layer egg-layer"></div>
         <img class="layer horizon-lights" alt="" style="display:none; z-index:2; object-fit:cover;" />
         <img class="layer trees" alt="" style="display:none" />
         <img class="layer fireflies" alt="" style="display:none; object-fit:cover;" />
@@ -241,9 +511,378 @@ class WeatherSceneryCard extends HTMLElement {
           </div>
           <div class="frost-pill" style="display:none"></div>
         </div>
+        <div class="grid-overlay" style="display:none"></div>
       </div>
     `;
     this._root = this.shadowRoot.querySelector('.stage');
+    this._root.addEventListener('click', (ev) => {
+      if (ev.target.closest('.tile-slot')) return;
+      const fadeEntity = this._config.grid?.fade_entity;
+      if (fadeEntity && this._config.grid?.tap_sky_toggles_fade && this._hass) {
+        this._hass.callService('homeassistant', 'toggle', { entity_id: fadeEntity });
+      }
+    });
+  }
+
+  _buildGrid() {
+    if (!this._root) return;
+    const gridEl = this._root.querySelector('.grid-overlay');
+    if (!gridEl) return;
+    this._tileRecords = [];
+    gridEl.innerHTML = '';
+
+    const tiles = this._config.tiles || [];
+    if (!tiles.length) {
+      gridEl.style.display = 'none';
+      return;
+    }
+
+    const bp = this._breakpoint || 'panel';
+    const layout = this._config.grid[bp] || this._config.grid.panel;
+    const cols = Math.max(1, layout.cols || 3);
+    const rows = Math.max(1, layout.rows || 3);
+    gridEl.style.display = 'grid';
+    gridEl.style.gap = this._config.grid.gap;
+    gridEl.style.padding = this._config.grid.padding;
+    gridEl.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    gridEl.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+
+    tiles.forEach((tile) => {
+      if (Array.isArray(tile.only) && !tile.only.includes(bp)) return;
+      if (tile.min_width && this._stageWidth < Number(tile.min_width)) return;
+
+      const slot = document.createElement('div');
+      slot.className = 'tile-slot';
+      const col = resolveGridCoord(tile.col ?? 1, cols);
+      const row = resolveGridCoord(tile.row ?? 1, rows);
+      const colSpan = clamp(Number(tile.col_span || 1), 1, cols - col + 1);
+      const rowSpan = clamp(Number(tile.row_span || 1), 1, rows - row + 1);
+      slot.style.gridColumn = `${col} / span ${colSpan}`;
+      slot.style.gridRow = `${row} / span ${rowSpan}`;
+
+      const tType = tile.type || 'button';
+      const rec = { tile, slot, type: tType, cardEl: null };
+
+      if (tType === 'weather_hud') {
+        slot.innerHTML = `<div class="tile-hud"><div class="t-temp">--°</div><div class="t-cond"></div><div class="t-frost" style="display:none"></div></div>`;
+        slot.addEventListener('click', () => this._runTileAction(tile.tap_action || { action: 'toggle_fade' }, tile));
+      } else if (tType === 'clock') {
+        slot.innerHTML = `<div class="tile-clock"><div class="c-time"></div><div class="c-date"></div></div>`;
+      } else if (tType === 'card' && tile.card) {
+        const wrap = document.createElement('div');
+        wrap.className = `tile-card-wrap${tile.glass ? ' glass' : ''}`;
+        slot.appendChild(wrap);
+        if (window.loadCardHelpers) {
+          window.loadCardHelpers().then((helpers) => {
+            const el = helpers.createCardElement(tile.card);
+            if (this._hass) el.hass = this._hass;
+            rec.cardEl = el;
+            wrap.appendChild(el);
+          }).catch(() => {});
+        }
+      } else {
+        const icon = escapeHtml(tile.icon || (tType === 'sensor' ? 'mdi:gauge' : 'mdi:lightbulb'));
+        const name = escapeHtml(tile.name || '');
+        slot.innerHTML = `
+          <button class="tile-btn" type="button">
+            <ha-icon icon="${icon}"></ha-icon>
+            ${name ? `<span class="tile-label">${name}</span>` : ''}
+            <span class="tile-sub"></span>
+          </button>
+        `;
+        const btn = slot.querySelector('.tile-btn');
+        let holdTimer = null;
+        let held = false;
+        btn.addEventListener('pointerdown', () => {
+          held = false;
+          if (!tile.hold_action && !tile.entity) return;
+          holdTimer = window.setTimeout(() => {
+            held = true;
+            this._runTileAction(tile.hold_action || { action: 'more-info' }, tile);
+          }, 520);
+        });
+        btn.addEventListener('pointerup', () => { if (holdTimer) window.clearTimeout(holdTimer); });
+        btn.addEventListener('pointerleave', () => { if (holdTimer) window.clearTimeout(holdTimer); });
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (held) return;
+          this._runTileAction(tile.tap_action || (tile.entity ? { action: 'toggle' } : null), tile);
+        });
+      }
+
+      gridEl.appendChild(slot);
+      this._tileRecords.push(rec);
+    });
+
+    this._updateClockTiles();
+  }
+
+  _runTileAction(actionCfg, tile) {
+    if (!actionCfg || !this._hass) return;
+    const act = actionCfg.action || 'toggle';
+    if (act === 'none') return;
+    if (act === 'toggle_fade') {
+      const fadeEntity = this._config.grid?.fade_entity;
+      if (fadeEntity) this._hass.callService('homeassistant', 'toggle', { entity_id: fadeEntity });
+      return;
+    }
+    if (act === 'easter_egg') {
+      this.triggerEasterEgg(actionCfg.egg || 'ufo');
+      return;
+    }
+    if (act === 'toggle' && (actionCfg.entity || tile.entity)) {
+      this._hass.callService('homeassistant', 'toggle', { entity_id: actionCfg.entity || tile.entity });
+      return;
+    }
+    if (act === 'call-service' && actionCfg.service) {
+      const [domain, svc] = actionCfg.service.split('.');
+      if (domain && svc) {
+        this._hass.callService(domain, svc, actionCfg.service_data || actionCfg.data || {}, actionCfg.target);
+      }
+      return;
+    }
+    if (act === 'navigate' && actionCfg.navigation_path) {
+      window.history.pushState(null, '', actionCfg.navigation_path);
+      window.dispatchEvent(new CustomEvent('location-changed', { bubbles: true, composed: true }));
+      return;
+    }
+    if (act === 'url' && actionCfg.url_path) {
+      window.open(actionCfg.url_path, '_blank');
+      return;
+    }
+    if (act === 'more-info' && (actionCfg.entity || tile.entity)) {
+      this.dispatchEvent(new CustomEvent('hass-more-info', {
+        bubbles: true,
+        composed: true,
+        detail: { entityId: actionCfg.entity || tile.entity },
+      }));
+    }
+  }
+
+  _updateClockTiles() {
+    if (!this._tileRecords.length) return;
+    const now = new Date();
+    const dateStr = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    this._tileRecords.forEach((rec) => {
+      if (rec.type !== 'clock') return;
+      const h24 = rec.tile.format !== '12h';
+      const timeStr = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: !h24 });
+      const tEl = rec.slot.querySelector('.c-time');
+      const dEl = rec.slot.querySelector('.c-date');
+      if (tEl) tEl.textContent = timeStr;
+      if (dEl) dEl.textContent = dateStr;
+    });
+  }
+
+  _updateGridStates() {
+    if (!this._hass || !this._tileRecords.length) return;
+    const fadeEntity = this._config.grid?.fade_entity;
+    const controlsVisible = !fadeEntity || this._hass.states[fadeEntity]?.state === 'on';
+    const weather = this._hass.states[this._config.weather_entity];
+    const temp = Number(weather?.attributes?.temperature ?? 12);
+    const cond = String(weather?.state || 'sunny');
+
+    this._tileRecords.forEach((rec) => {
+      const shouldFade = rec.tile.fade !== false && !controlsVisible;
+      rec.slot.classList.toggle('faded', shouldFade);
+
+      if (rec.type === 'weather_hud') {
+        const tEl = rec.slot.querySelector('.t-temp');
+        const cEl = rec.slot.querySelector('.t-cond');
+        const fEl = rec.slot.querySelector('.t-frost');
+        if (tEl) tEl.textContent = `${Math.round(temp)}°`;
+        if (cEl) cEl.textContent = getWeatherLabel(cond);
+        if (fEl) {
+          fEl.style.display = temp <= 1 ? 'inline-flex' : 'none';
+          if (temp <= 1) fEl.textContent = `❄ Frost · ${Math.round(temp)}°`;
+        }
+        return;
+      }
+
+      if (rec.type === 'button' || rec.type === 'sensor') {
+        const stObj = rec.tile.entity ? this._hass.states[rec.tile.entity] : null;
+        const btn = rec.slot.querySelector('.tile-btn');
+        const sub = rec.slot.querySelector('.tile-sub');
+        const lbl = rec.slot.querySelector('.tile-label');
+        if (!btn) return;
+        if (!stObj) {
+          btn.classList.remove('active');
+          if (sub) sub.textContent = rec.tile.subtitle || '';
+          return;
+        }
+        const st = String(stObj.state || '');
+        const isOn = ['on', 'playing', 'home', 'open', 'heat', 'cooling'].includes(st);
+        btn.classList.toggle('active', isOn);
+        if (lbl && !rec.tile.name) lbl.textContent = stObj.attributes?.friendly_name || '';
+        if (sub) {
+          if (rec.type === 'sensor') {
+            const unit = stObj.attributes?.unit_of_measurement || '';
+            sub.textContent = `${st}${unit ? ` ${unit}` : ''}`;
+          } else if (st === 'on' && stObj.attributes?.brightness != null) {
+            sub.textContent = `${Math.round((Number(stObj.attributes.brightness) / 255) * 100)}%`;
+          } else {
+            sub.textContent = st === 'on' ? 'On' : st === 'off' ? 'Off' : st;
+          }
+        }
+      }
+    });
+  }
+
+  _clearEasterTimers() {
+    this._easterTimers.forEach((t) => window.clearTimeout(t));
+    this._easterTimers.clear();
+  }
+
+  _playEasterEgg(slug, forced = false) {
+    if (!this._root) return;
+    const host = this._root.querySelector('.egg-layer');
+    if (!host) return;
+
+    const durations = {
+      ufo: 11200,
+      santa: 16200,
+      witch: 14200,
+      iss: 12200,
+      balloon: 20200,
+      jet: 11200,
+      owl: 10200,
+      kite: 16200,
+      wolf: 22200,
+      fox: 14200,
+      lanterns: 16200,
+      balloons: 20200,
+      double_rainbow: 18000,
+      blood_moon: 24000,
+    };
+    const dur = durations[slug] || 14000;
+    this._activeEgg = slug;
+    this._eggExpiresAt = Date.now() + dur;
+    if (!forced) {
+      try {
+        window.localStorage.setItem(EGG_STORAGE_KEY, String(Date.now()));
+      } catch (_) {}
+    }
+
+    if (slug === 'double_rainbow' || slug === 'blood_moon') {
+      this._lastRenderKey = '';
+      this._render();
+      const t = window.setTimeout(() => {
+        this._easterTimers.delete(t);
+        if (this._activeEgg === slug) {
+          this._activeEgg = null;
+          this._lastRenderKey = '';
+          this._render();
+        }
+      }, dur);
+      this._easterTimers.add(t);
+      return;
+    }
+
+    const map = {
+      ufo: { file: 'easter_ufo.svg', cls: 'egg-ufo' },
+      santa: { file: 'easter_santa_sleigh.svg', cls: 'egg-santa' },
+      witch: { file: 'easter_witch.svg', cls: 'egg-witch' },
+      iss: { file: 'easter_iss.svg', cls: 'egg-iss' },
+      balloon: { file: 'easter_balloon.svg', cls: 'egg-balloon' },
+      jet: { file: 'easter_jet_contrail.svg', cls: 'egg-jet' },
+      owl: { file: 'easter_owl.svg', cls: 'egg-owl' },
+      kite: { file: 'easter_kite.svg', cls: 'egg-kite' },
+      wolf: { file: 'easter_wolf_hill.svg', cls: 'egg-hill' },
+      fox: { file: 'easter_fox.svg', cls: 'egg-fox' },
+      lanterns: { file: 'easter_lanterns.svg', cls: 'egg-lanterns' },
+      balloons: { file: 'easter_balloons_bday.svg', cls: 'egg-balloons' },
+    };
+    const spec = map[slug];
+    if (!spec) return;
+
+    const img = document.createElement('img');
+    img.className = spec.cls;
+    img.alt = '';
+    img.src = this._asset(`effects/${spec.file}`);
+    host.appendChild(img);
+
+    const t = window.setTimeout(() => {
+      this._easterTimers.delete(t);
+      img.remove();
+      if (this._activeEgg === slug) this._activeEgg = null;
+    }, dur + 200);
+    this._easterTimers.add(t);
+  }
+
+  _maybeRollEasterEgg(ctx) {
+    const cfg = this._config.easter_eggs;
+    if (!cfg.enabled) return;
+
+    // 1. Check explicit preview_egg / preview_entity trigger
+    if (cfg.preview_egg && EASTER_EGG_SLUGS.has(cfg.preview_egg)) {
+      if (this._activeEgg !== cfg.preview_egg) this._playEasterEgg(cfg.preview_egg, true);
+      return;
+    }
+    if (cfg.preview_entity && this._hass) {
+      const pv = String(this._hass.states[cfg.preview_entity]?.state || '').toLowerCase().trim();
+      if (pv !== this._lastPreviewEntityState) {
+        this._lastPreviewEntityState = pv;
+        if (EASTER_EGG_SLUGS.has(pv)) {
+          this._playEasterEgg(pv, true);
+          return;
+        }
+      }
+    }
+
+    // 2. Wake-entity gating or 15-minute idle roll check
+    let shouldRoll = false;
+    if (cfg.wake_entity && this._hass) {
+      const ws = this._hass.states[cfg.wake_entity]?.state || 'off';
+      if (this._lastWakeState !== 'on' && ws === 'on') shouldRoll = true;
+      this._lastWakeState = ws;
+    } else if (Date.now() - this._lastAutoRollAt > 15 * 60 * 1000) {
+      shouldRoll = true;
+    }
+    if (!shouldRoll) return;
+    this._lastAutoRollAt = Date.now();
+
+    // 3. Enforce multi-hour cooldown
+    let lastTs = 0;
+    try {
+      lastTs = Number(window.localStorage.getItem(EGG_STORAGE_KEY) || 0);
+    } catch (_) {}
+    if (Date.now() - lastTs < cfg.cooldown_hours * 3600 * 1000) return;
+
+    // 4. Calendar special guarantees on wake if not in cooldown
+    if (ctx.scene === 'event_christmas' && ctx.night) {
+      this._playEasterEgg('santa');
+      return;
+    }
+    if (ctx.scene === 'event_halloween' && ctx.night) {
+      this._playEasterEgg('witch');
+      return;
+    }
+    if (ctx.isBirthday && !ctx.night) {
+      this._playEasterEgg('balloons');
+      return;
+    }
+
+    // 5. Rare probability roll (default 1 in 50)
+    if (Math.random() >= cfg.chance) return;
+
+    const pool = [];
+    if (ctx.night) {
+      if (ctx.fullMoon) pool.push('wolf', 'wolf', 'blood_moon');
+      if (ctx.cov < 65 && !ctx.hasPrecip) pool.push('ufo', 'iss', 'owl');
+      if ((ctx.m >= 6 && ctx.m <= 8) || (ctx.m === 2 && ctx.d === 14)) pool.push('lanterns');
+    } else if (ctx.dawn || ctx.dusk || ctx.cond === 'fog') {
+      pool.push('fox');
+      if (ctx.wind < 18 && !ctx.hasPrecip) pool.push('balloon');
+      if (ctx.dusk) pool.push('ufo');
+    } else {
+      if (ctx.clearSky) pool.push('jet');
+      if (ctx.wind < 18 && !ctx.hasPrecip) pool.push('balloon');
+      if (ctx.wind >= 18 && !ctx.hasPrecip) pool.push('kite');
+      if (ctx.rainbowOn) pool.push('double_rainbow');
+    }
+    if (!pool.length) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    this._playEasterEgg(pick);
   }
 
   _startFireworks() {
@@ -292,7 +931,6 @@ class WeatherSceneryCard extends HTMLElement {
       }, delay);
       this._fireworkTimers.add(t);
     };
-
     loop(200);
   }
 
@@ -348,6 +986,43 @@ class WeatherSceneryCard extends HTMLElement {
     this._lightningTimers.clear();
   }
 
+  _startMeteorBoost() {
+    if (this._meteorBoostActive) return;
+    this._meteorBoostActive = true;
+    const burst = () => {
+      if (!this._meteorBoostActive || !this._root) return;
+      const host = this._root.querySelector('.fx-dynamic');
+      if (!host) return;
+      const img = document.createElement('img');
+      img.className = 'layer meteor boost';
+      img.src = this._asset('effects/shooting_star.svg');
+      img.style.left = `${(-18 + Math.random() * 36).toFixed(1)}%`;
+      img.style.top = `${(Math.random() * 16).toFixed(1)}%`;
+      host.appendChild(img);
+      const rm = window.setTimeout(() => {
+        this._meteorBoostTimers.delete(rm);
+        img.remove();
+      }, 6100);
+      this._meteorBoostTimers.add(rm);
+      const next = window.setTimeout(() => {
+        this._meteorBoostTimers.delete(next);
+        burst();
+      }, 2400 + Math.floor(Math.random() * 3500));
+      this._meteorBoostTimers.add(next);
+    };
+    const t = window.setTimeout(() => {
+      this._meteorBoostTimers.delete(t);
+      burst();
+    }, 900);
+    this._meteorBoostTimers.add(t);
+  }
+
+  _stopMeteorBoost() {
+    this._meteorBoostActive = false;
+    this._meteorBoostTimers.forEach((t) => window.clearTimeout(t));
+    this._meteorBoostTimers.clear();
+  }
+
   _render() {
     if (!this._root || !this._hass) return;
     const weather = this._hass.states[this._config.weather_entity];
@@ -367,16 +1042,19 @@ class WeatherSceneryCard extends HTMLElement {
     const rising = Boolean(sun?.attributes?.rising);
     const az = Number(sun?.attributes?.azimuth ?? 180);
 
-    const auroraState = this._config.aurora_entity
-      ? this._hass.states[this._config.aurora_entity]
-      : null;
+    const auroraState = this._config.aurora_entity ? this._hass.states[this._config.aurora_entity] : null;
     const kp = auroraState ? Number(auroraState.state || 0) : 0;
+    const partyOn = Boolean(
+      this._config.easter_eggs.party_entity &&
+      this._hass.states[this._config.easter_eggs.party_entity]?.state === 'on'
+    );
 
     const night = elev < -6;
     const dawn = elev >= -6 && elev <= 8 && rising;
     const dusk = elev >= -6 && elev <= 8 && !rising;
+    const lunarNum = computeLunarDayNumber(now);
+    const fullMoon = lunarNum >= 14 && lunarNum <= 16;
 
-    // Pixel-locked cloudless valley scenes (eliminates jumping hills & frozen baked-in rain lines)
     let scene = 'day_sunny';
     if (m === 12 && (d === 24 || d === 25)) scene = 'event_christmas';
     else if (m === 10 && d >= 28 && d <= 31 && night) scene = 'event_halloween';
@@ -386,8 +1064,17 @@ class WeatherSceneryCard extends HTMLElement {
 
     const eventScene = scene.startsWith('event_');
     const hasPrecip = ['rainy', 'pouring', 'lightning', 'lightning-rainy', 'snowy', 'snowy-rainy', 'hail', 'fog'].includes(cond);
+    const clearSky = cov < 45 && !hasPrecip;
+    const rainbowOn = !night && !eventScene && elev > 5 && elev < 42 && cond === 'rainy' && cov < 60;
+    const isBirthday = isBirthdayDate(now, this._config.easter_eggs.birthdays);
+
+    this._maybeRollEasterEgg({
+      scene, night, dawn, dusk, cond, cov, wind, hasPrecip, clearSky, rainbowOn, fullMoon, isBirthday, m, d,
+    });
+
     const stormOn = ['lightning', 'lightning-rainy'].includes(cond);
-    const fireworksOn = this._config.enable_fireworks && isHolidayFireworksNight(now, elev);
+    const fireworksOn = this._config.enable_fireworks && (isHolidayFireworksNight(now, elev) || (isBirthday && night));
+    const meteorShowerOn = night && clearSky && isMeteorShowerNight(now, elev);
 
     if (fireworksOn) this._startFireworks();
     else this._stopFireworks();
@@ -395,7 +1082,11 @@ class WeatherSceneryCard extends HTMLElement {
     if (stormOn) this._startLightning();
     else this._stopLightning();
 
-    const renderKey = `${scene}|${cond}|${Math.round(temp)}|${Math.round(cov)}|${Math.round(elev)}|${Math.round(az)}|${kp}|${h}`;
+    if (meteorShowerOn) this._startMeteorBoost();
+    else this._stopMeteorBoost();
+
+    const activeEggKey = this._activeEgg && Date.now() < this._eggExpiresAt ? this._activeEgg : '';
+    const renderKey = `${scene}|${cond}|${Math.round(temp)}|${Math.round(cov)}|${Math.round(elev)}|${Math.round(az)}|${kp}|${h}|${partyOn}|${activeEggKey}`;
     if (renderKey === this._lastRenderKey) return;
     this._lastRenderKey = renderKey;
 
@@ -416,20 +1107,15 @@ class WeatherSceneryCard extends HTMLElement {
     }
     this._currentBackdropSrc = nextSrc;
 
-    // Overcast / storm backdrop mood filter on pixel-locked cloudless scenes
     let backdropFilter = '';
     if (!eventScene) {
-      if (hasPrecip) {
-        backdropFilter = night ? 'brightness(0.64) saturate(0.74)' : 'saturate(0.38) brightness(0.68)';
-      } else if (cov >= 70) {
-        backdropFilter = night ? 'brightness(0.76) saturate(0.84)' : 'saturate(0.62) brightness(0.84)';
-      }
+      if (hasPrecip) backdropFilter = night ? 'brightness(0.64) saturate(0.74)' : 'saturate(0.38) brightness(0.68)';
+      else if (cov >= 70) backdropFilter = night ? 'brightness(0.76) saturate(0.84)' : 'saturate(0.62) brightness(0.84)';
     }
     curEl.style.filter = backdropFilter;
     prevEl.style.filter = backdropFilter;
 
-    const twilightEl = this._root.querySelector('.twilight');
-    twilightEl.style.background = eventScene ? '' : getTwilightGradient(elev);
+    this._root.querySelector('.twilight').style.background = eventScene ? '' : getTwilightGradient(elev);
 
     const moonEl = this._root.querySelector('.cel-moon');
     const sunEl = this._root.querySelector('.cel-sun');
@@ -443,10 +1129,13 @@ class WeatherSceneryCard extends HTMLElement {
       moonEl.style.left = `${(16 + 68 * pMoon).toFixed(1)}%`;
       moonEl.style.top = `${(22 - 14 * (1 - 4 * (pMoon - 0.5) * (pMoon - 0.5))).toFixed(1)}%`;
       moonEl.style.transform = `translateX(-50%)${this._config.hemisphere === 'south' ? ' scaleX(-1)' : ''}`;
-      moonEl.style.filter =
-        scene === 'event_halloween'
-          ? 'sepia(1) saturate(3) hue-rotate(-15deg) drop-shadow(0 0 14px rgba(245, 158, 11, 0.72))'
-          : 'drop-shadow(0 0 14px rgba(210, 232, 255, 0.88))';
+      if (activeEggKey === 'blood_moon') {
+        moonEl.style.filter = 'sepia(1) saturate(4) hue-rotate(-36deg) drop-shadow(0 0 18px rgba(239, 68, 68, 0.85))';
+      } else if (scene === 'event_halloween') {
+        moonEl.style.filter = 'sepia(1) saturate(3) hue-rotate(-15deg) drop-shadow(0 0 14px rgba(245, 158, 11, 0.72))';
+      } else {
+        moonEl.style.filter = 'drop-shadow(0 0 14px rgba(210, 232, 255, 0.88))';
+      }
     } else if (!eventScene && !['rainy', 'pouring', 'lightning', 'lightning-rainy'].includes(cond)) {
       moonEl.style.display = 'none';
       sunEl.style.display = 'block';
@@ -478,13 +1167,13 @@ class WeatherSceneryCard extends HTMLElement {
       sunEl.style.display = 'none';
     }
 
-    const clearSky = cov < 45 && !hasPrecip;
     const starsEl = this._root.querySelector('.stars');
     const meteorEl = this._root.querySelector('.meteor');
     if (night && clearSky) {
       starsEl.style.display = 'block';
       starsEl.style.backgroundImage = `url('${this._asset('effects/stars_twinkle.svg')}')`;
       meteorEl.style.display = 'block';
+      meteorEl.classList.toggle('boost', meteorShowerOn);
       meteorEl.style.backgroundImage = `url('${this._asset('effects/shooting_star.svg')}')`;
     } else {
       starsEl.style.display = 'none';
@@ -492,12 +1181,13 @@ class WeatherSceneryCard extends HTMLElement {
     }
 
     const auroraEl = this._root.querySelector('.aurora');
-    if (night && kp >= 5 && cov < 65 && !hasPrecip) {
+    if ((night && kp >= 5 && cov < 65 && !hasPrecip) || partyOn) {
       auroraEl.style.display = 'block';
       auroraEl.style.backgroundImage = `url('${this._asset('effects/aurora.svg')}')`;
     } else {
       auroraEl.style.display = 'none';
     }
+    this._root.querySelector('.party-tint').style.display = partyOn ? 'block' : 'none';
 
     const sunRaysEl = this._root.querySelector('.sun-rays');
     if (!night && !eventScene && elev > 20 && cov < 30 && cond === 'sunny') {
@@ -508,11 +1198,15 @@ class WeatherSceneryCard extends HTMLElement {
     }
 
     const rainbowEl = this._root.querySelector('.rainbow');
-    if (!night && !eventScene && elev > 5 && elev < 42 && cond === 'rainy' && cov < 60) {
+    const doubleRainbowEl = this._root.querySelector('.rainbow-double');
+    if (rainbowOn || activeEggKey === 'double_rainbow') {
       rainbowEl.style.display = 'block';
       rainbowEl.src = this._asset('effects/rainbow.svg');
+      doubleRainbowEl.style.display = activeEggKey === 'double_rainbow' ? 'block' : 'none';
+      if (activeEggKey === 'double_rainbow') doubleRainbowEl.src = this._asset('effects/rainbow.svg');
     } else {
       rainbowEl.style.display = 'none';
+      doubleRainbowEl.style.display = 'none';
     }
 
     const birdsEl = this._root.querySelector('.birds');
@@ -529,19 +1223,11 @@ class WeatherSceneryCard extends HTMLElement {
       cloudsEl.style.backgroundImage = `url('${this._asset('effects/clouds_far.svg')}'), url('${this._asset('effects/clouds_near.svg')}')`;
       const effectiveCov = hasPrecip ? Math.max(cov, 85) : cov;
       cloudsEl.style.opacity = effectiveCov < 36 ? '0.28' : effectiveCov < 71 ? '0.58' : '0.88';
-      if (hasPrecip) {
-        cloudsEl.style.filter = night
-          ? 'brightness(0.28) contrast(1.15)'
-          : 'brightness(0.42) contrast(1.12) saturate(0.75)';
-      } else if (night) {
-        cloudsEl.style.filter = 'brightness(0.46) saturate(1.15) hue-rotate(8deg)';
-      } else if (dusk) {
-        cloudsEl.style.filter = 'sepia(0.55) hue-rotate(-32deg) saturate(1.75) brightness(0.76)';
-      } else if (dawn) {
-        cloudsEl.style.filter = 'sepia(0.32) hue-rotate(-24deg) saturate(1.35) brightness(0.96)';
-      } else {
-        cloudsEl.style.filter = '';
-      }
+      if (hasPrecip) cloudsEl.style.filter = night ? 'brightness(0.28) contrast(1.15)' : 'brightness(0.42) contrast(1.12) saturate(0.75)';
+      else if (night) cloudsEl.style.filter = 'brightness(0.46) saturate(1.15) hue-rotate(8deg)';
+      else if (dusk) cloudsEl.style.filter = 'sepia(0.55) hue-rotate(-32deg) saturate(1.75) brightness(0.76)';
+      else if (dawn) cloudsEl.style.filter = 'sepia(0.32) hue-rotate(-24deg) saturate(1.35) brightness(0.96)';
+      else cloudsEl.style.filter = '';
     } else {
       cloudsEl.style.display = 'none';
     }
@@ -566,7 +1252,7 @@ class WeatherSceneryCard extends HTMLElement {
     }
 
     const firefliesEl = this._root.querySelector('.fireflies');
-    if (night && !eventScene && m >= 6 && m <= 8 && temp >= 16 && wind < 15 && clearSky) {
+    if ((night && !eventScene && m >= 6 && m <= 8 && temp >= 16 && wind < 15 && clearSky) || partyOn) {
       firefliesEl.style.display = 'block';
       firefliesEl.src = this._asset('effects/fireflies.svg');
     } else {
@@ -627,11 +1313,11 @@ class WeatherSceneryCard extends HTMLElement {
     if (temp <= 1) frostEl.src = this._asset('effects/frost_rim.svg');
 
     const hudEl = this._root.querySelector('.hud');
-    if (this._config.show_hud) {
+    const hasTiles = (this._config.tiles || []).length > 0;
+    if (this._config.show_hud && !hasTiles) {
       hudEl.style.display = 'flex';
       hudEl.querySelector('.temp').textContent = `${Math.round(temp)}°`;
-      const label = cond === 'partlycloudy' ? 'Partly Cloudy' : cond.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-      hudEl.querySelector('.cond').textContent = label;
+      hudEl.querySelector('.cond').textContent = getWeatherLabel(cond);
       const pill = hudEl.querySelector('.frost-pill');
       if (temp <= 1) {
         pill.style.display = 'inline-flex';
@@ -653,5 +1339,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: 'weather-scenery-card',
   name: 'Weather Scenery Card',
-  description: 'Composable 5-layer live weather, moon phase, seasonal trees, storms, aurora, and holiday fireworks.',
+  description: 'Composable 5-layer live weather, lunar arc, seasonal trees, rare Easter eggs, and responsive grid overlay.',
 });

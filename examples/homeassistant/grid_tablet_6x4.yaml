@@ -1,0 +1,63 @@
+# Responsive Tablet / Desktop Scenery Dashboard (scales 3x3 -> 5x3 -> 6x4)
+views:
+  - title: Home Scenery
+    path: home
+    panel: true
+    cards:
+      - type: custom:weather-scenery-card
+        weather_entity: weather.home
+        sun_entity: sun.sun
+        aspect_ratio: fill
+        resolution: hires
+        asset_base: /local/weather_scenes
+        easter_eggs:
+          enabled: true
+          chance: 0.02
+          cooldown_hours: 4
+        grid:
+          panel: { cols: 3, rows: 3 }
+          tablet: { cols: 5, rows: 3 }
+          desktop: { cols: 6, rows: 4 }
+          gap: 12px
+          padding: 20px
+        tiles:
+          - col: 1
+            row: 1
+            col_span: 2
+            type: clock
+          - col: -2
+            row: 1
+            col_span: 2
+            type: weather_hud
+          - col: 1
+            row: -1
+            entity: light.living_room
+            name: Lounge
+            icon: mdi:sofa
+          - col: 2
+            row: -1
+            entity: light.kitchen
+            name: Kitchen
+            icon: mdi:ceiling-light
+          - col: 3
+            row: -1
+            entity: light.hallway
+            name: Hall
+            icon: mdi:door-open
+          # Extra tiles automatically appear on tablet & desktop screens
+          - col: 4
+            row: -1
+            col_span: 2
+            only: [tablet, desktop]
+            type: card
+            glass: true
+            card:
+              type: tile
+              entity: climate.home
+          - col: 6
+            row: -1
+            only: [desktop]
+            type: sensor
+            entity: sensor.outdoor_temperature
+            name: Outside
+            icon: mdi:thermometer

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 70">
+  <g fill="#0f172a">
+    <!-- Broomstick -->
+    <path d="M 28 46 L 112 31 L 113 33 L 29 48 Z"/>
+    <path d="M 28 46 L 10 43 L 15 49 L 11 53 L 29 49 Z"/>
+    <!-- Witch hat, cloak, cape -->
+    <path d="M 66 37 C 60 32 54 31 48 34 L 58 24 L 67 24 L 74 37 Z"/>
+    <circle cx="63" cy="21" r="4"/>
+    <path d="M 55 19 L 71 17 L 64 7 L 59 16 Z"/>
+    <!-- Trailing bats -->
+    <path d="M 18 22 Q 22 17 26 22 Q 30 17 34 22 Q 29 24 26 26 Q 23 24 18 22 Z"/>
+    <path d="M 38 14 Q 41 10 44 14 Q 47 10 50 14 Q 46 15.5 44 17 Q 42 15.5 38 14 Z" opacity="0.8"/>
+  </g>
+</svg>

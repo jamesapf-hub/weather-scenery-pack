@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 110">
+  <defs>
+    <linearGradient id="balEnv" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fb7185"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#ea580c"/>
+    </linearGradient>
+    <filter id="burnerGlow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="2"/>
+    </filter>
+  </defs>
+  <path d="M 40 12 C 20 12 12 28 16 45 C 20 58 31 68 33 74 L 47 74 C 49 68 60 58 64 45 C 68 28 60 12 40 12 Z" fill="url(#balEnv)" opacity="0.92"/>
+  <path d="M 40 12 C 32 14 27 32 35 74 L 45 74 C 53 32 48 14 40 12 Z" fill="#fef3c7" opacity="0.28"/>
+  <line x1="35" y1="74" x2="36.5" y2="85" stroke="#475569" stroke-width="0.9"/>
+  <line x1="45" y1="74" x2="43.5" y2="85" stroke="#475569" stroke-width="0.9"/>
+  <circle cx="40" cy="78" r="2.6" fill="#fde047" filter="url(#burnerGlow)" opacity="0.85"/>
+  <rect x="35.5" y="85" width="9" height="7" rx="1.5" fill="#78350f"/>
+</svg>

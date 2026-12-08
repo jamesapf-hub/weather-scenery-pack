@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+  <defs>
+    <filter id="wolfRim" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="-0.8" dy="-0.8" stdDeviation="1.2" flood-color="#bae6fd" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <!-- Howling wolf silhouette on the right-mid hill crest (x=325..365, y=260..296) -->
+  <g filter="url(#wolfRim)">
+    <path fill="#0b1324" stroke="rgba(186,230,253,0.38)" stroke-width="0.6" stroke-linejoin="round"
+      d="M 326 293 L 330 282 L 334 275 L 332 269 L 335 271 L 337 265 L 339 271 L 341 264 L 343 271 L 347 262 L 349 264 L 344 274 L 348 278 L 355 280 L 359 285 L 363 292 L 365 294 L 361 294 L 358 288 L 354 287 L 354 295 L 351 295 L 350 287 L 343 287 L 341 295 L 338 295 L 338 287 L 333 294 L 330 294 L 332 287 L 327 294 Z"/>
+  </g>
+</svg>

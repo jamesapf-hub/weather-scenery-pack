@@ -37,4 +37,19 @@ Other apps can consume assets directly via `manifest.json` or raw URLs:
 - `https://cdn.jsdelivr.net/gh/jamesapf-hub/weather-scenery-pack@main/scenes/480x480/night_cloudy.jpg`
 - `https://cdn.jsdelivr.net/gh/jamesapf-hub/weather-scenery-pack@main/moons/daily/day_28.svg`
 
-See [`examples/homeassistant/`](examples/homeassistant/README.md) for drop-in Home Assistant templates and theming.
+## What's New in `v2.2`
+
+### 1. Rare Context-Aware Easter Eggs (`easter_eggs`)
+- **Rare Probability + Cooldown:** Rolls on proximity wake (`wake_entity`, or every 15 min if unset) with `chance: 0.02` (`1 in 50`) and `cooldown_hours: 4` stored in `localStorage`.
+- **Night & Full Moon:** Little alien UFO + pulsing tractor beam (`ufo`), howling wolf silhouette on the hills during a full moon (`wolf`), coppery-red `blood_moon`, orbital ISS pass (`iss`), owl (`owl`), and warm sky lanterns (`lanterns`).
+- **Day, Dawn, Dusk & Weather:** Hot air balloon (`balloon`), silver contrail jet (`jet`), trotting hill fox at dawn/dusk/fog (`fox`), windy kite (`kite`), and rare `double_rainbow`.
+- **Calendar & Smart Home:** Santa + glowing Rudolph (`santa`, Dec 24–25), Halloween witch & bats (`witch`, Oct 28–31), Perseids (Aug 12–13) & Geminids (Dec 13–14) meteor shower boost, custom `birthdays` (`MM-DD` balloons + fireworks), and `party_entity` aurora shimmer.
+- **Instant Preview:** Test any egg anytime via `easter_eggs.preview_egg`, `easter_eggs.preview_entity`, URL `?easter_egg=ufo`, or `card.triggerEasterEgg('wolf')`.
+
+### 2. Dynamic Responsive Grid Overlay (`grid` + `tiles`)
+Overlay controls cleanly on top of the live scenery without custom `card-mod` CSS:
+- **Container-Responsive Breakpoints:** Automatically scales `3×3` on square `480×480` wall panels (`<= 540px`) → `5×3` on tablets → `6×4` on desktop (`> 920px`), with negative row/col anchoring (`row: -1` pins to the bottom row) and `only: [tablet, desktop]` per-tile visibility.
+- **5 Tile Types:** Frosted glass `button`, `weather_hud`, `clock`, `sensor`, or any standard/custom HA card via `type: card` (`loadCardHelpers()`).
+- **Proximity Fade:** Set `grid.fade_entity` (and `tap_sky_toggles_fade: true`) so tiles fade out cleanly when idle and reappear on tap or proximity wake.
+
+See [`examples/homeassistant/`](examples/homeassistant/README.md), [`grid_panel_3x3.yaml`](examples/homeassistant/grid_panel_3x3.yaml), and [`grid_tablet_6x4.yaml`](examples/homeassistant/grid_tablet_6x4.yaml) for drop-in Home Assistant configurations.

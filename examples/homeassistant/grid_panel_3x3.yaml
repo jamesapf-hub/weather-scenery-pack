@@ -1,0 +1,56 @@
+# 480x480 Square Wall Panel (3x3 Responsive Grid + Rare Easter Eggs)
+kiosk_mode:
+  hide_header: true
+  hide_sidebar: true
+views:
+  - title: Wall Panel
+    path: home
+    panel: true
+    theme: Panel Dark
+    cards:
+      - type: custom:weather-scenery-card
+        weather_entity: weather.home
+        sun_entity: sun.sun
+        aspect_ratio: 1:1
+        hemisphere: north
+        asset_base: /local/weather_scenes
+        easter_eggs:
+          enabled: true
+          chance: 0.02            # 1 in 50 on wake
+          cooldown_hours: 4       # strictly rarer than once an hour
+          wake_entity: input_boolean.panel_live_motion
+          party_entity: input_boolean.party_mode
+          # preview_entity: input_text.scenery_easter_egg
+          birthdays:
+            - "05-14"
+        grid:
+          panel: { cols: 3, rows: 3 }
+          tablet: { cols: 5, rows: 3 }
+          desktop: { cols: 6, rows: 4 }
+          gap: 10px
+          padding: 16px
+          fade_entity: input_boolean.panel_show_controls
+          tap_sky_toggles_fade: true
+        tiles:
+          - col: 1
+            row: 1
+            col_span: 3
+            type: weather_hud
+            fade: false
+          - col: 1
+            row: -1
+            entity: light.living_room
+            name: Lounge
+            icon: mdi:sofa
+          - col: 2
+            row: -1
+            entity: light.kitchen
+            name: Kitchen
+            icon: mdi:ceiling-light
+          - col: 3
+            row: -1
+            entity: switch.porch_light
+            name: Porch
+            icon: mdi:outdoor-lamp
+            hold_action:
+              action: more-info

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 60">
+  <defs>
+    <filter id="rudolphGlow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="2"/>
+    </filter>
+  </defs>
+  <!-- Sleigh + Santa + 3 reindeer silhouette -->
+  <g fill="#0f172a" stroke="#334155" stroke-width="0.5" stroke-linejoin="round">
+    <!-- Runners & Sleigh -->
+    <path d="M 10 44 Q 28 48 48 44 M 14 44 L 18 36 M 38 44 L 40 36"/>
+    <path d="M 12 32 C 16 40 36 42 46 34 L 42 29 L 34 33 L 22 30 Z"/>
+    <!-- Santa -->
+    <circle cx="24" cy="25" r="3.6"/>
+    <path d="M 21 22 L 24 16 L 27 22 Z"/>
+    <rect x="19" y="27" width="9" height="6" rx="2"/>
+    <!-- Reins -->
+    <path d="M 42 30 L 154 27" fill="none" stroke="#94a3b8" stroke-width="0.5" opacity="0.55"/>
+    <!-- Reindeer 3 (back) -->
+    <path d="M 74 34 L 78 27 L 88 27 L 91 22 L 94 23 L 92 27 L 94 35 L 91 35 L 89 30 L 80 30 L 77 35 Z"/>
+    <path d="M 91 22 L 90 17 M 92 21 L 95 17" fill="none" stroke="#0f172a" stroke-width="0.9"/>
+    <!-- Reindeer 2 (mid) -->
+    <path d="M 108 32 L 112 25 L 122 25 L 125 20 L 128 21 L 126 25 L 128 33 L 125 33 L 123 28 L 114 28 L 111 33 Z"/>
+    <path d="M 125 20 L 124 15 M 126 19 L 129 15" fill="none" stroke="#0f172a" stroke-width="0.9"/>
+    <!-- Rudolph (lead) -->
+    <path d="M 142 30 L 146 23 L 156 23 L 159 18 L 163 19 L 160 23 L 162 31 L 159 31 L 157 26 L 148 26 L 145 31 Z"/>
+    <path d="M 159 18 L 158 13 M 160 17 L 163 13" fill="none" stroke="#0f172a" stroke-width="0.9"/>
+  </g>
+  <!-- Rudolph's glowing red nose -->
+  <circle cx="164" cy="19.5" r="3" fill="#ef4444" filter="url(#rudolphGlow)"/>
+  <circle cx="164" cy="19.5" r="1.4" fill="#fca5a5"/>
+</svg>

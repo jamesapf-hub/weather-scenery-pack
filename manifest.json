@@ -1,7 +1,7 @@
 {
   "name": "weather-scenery-pack",
-  "version": "2.1.0",
-  "description": "Composable live weather, cloud_coverage parallax, 3-tier precipitation & hail, lightning storms, aurora, sunbeams, fireflies, birds, seasonal 2-tree, 30-day lunar arc, and custom Lovelace card.",
+  "version": "2.2.0",
+  "description": "Composable live weather, cloud_coverage parallax, 3-tier precipitation & hail, lightning storms, aurora, sunbeams, fireflies, birds, seasonal 2-tree, 30-day lunar arc, rare Easter eggs, responsive grid overlay, and custom Lovelace card.",
   "custom_card": "dist/weather-scenery-card.js",
   "aspect_ratios": [
     "1:1",
@@ -114,6 +114,18 @@
     "birds_flock",
     "clouds_far",
     "clouds_near",
+    "easter_balloon",
+    "easter_balloons_bday",
+    "easter_fox",
+    "easter_iss",
+    "easter_jet_contrail",
+    "easter_kite",
+    "easter_lanterns",
+    "easter_owl",
+    "easter_santa_sleigh",
+    "easter_ufo",
+    "easter_witch",
+    "easter_wolf_hill",
     "fireflies",
     "firework_amber_ring",
     "firework_blue_starburst",
@@ -151,6 +163,44 @@
       "dec_31_nye",
       "jul_04_independence",
       "nov_05_bonfire"
+    ]
+  },
+  "easter_eggs": {
+    "default_chance": 0.02,
+    "default_cooldown_hours": 4,
+    "svgs": [
+      "easter_ufo",
+      "easter_wolf_hill",
+      "easter_santa_sleigh",
+      "easter_witch",
+      "easter_iss",
+      "easter_balloon",
+      "easter_jet_contrail",
+      "easter_owl",
+      "easter_fox",
+      "easter_kite",
+      "easter_lanterns",
+      "easter_balloons_bday"
+    ],
+    "procedural": [
+      "double_rainbow",
+      "blood_moon",
+      "meteor_shower_boost",
+      "party_mode_shimmer"
+    ]
+  },
+  "grid_overlay": {
+    "breakpoints": {
+      "panel": { "max_width": 540, "cols": 3, "rows": 3 },
+      "tablet": { "max_width": 920, "cols": 5, "rows": 3 },
+      "desktop": { "cols": 6, "rows": 4 }
+    },
+    "tile_types": [
+      "button",
+      "weather_hud",
+      "clock",
+      "sensor",
+      "card"
     ]
   }
 }

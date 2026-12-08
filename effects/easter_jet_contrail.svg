@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 40">
+  <defs>
+    <linearGradient id="contrail" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="65%" stop-color="#f8fafc" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.88"/>
+    </linearGradient>
+  </defs>
+  <line x1="6" y1="18.5" x2="232" y2="18.5" stroke="url(#contrail)" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="6" y1="21.5" x2="232" y2="21.5" stroke="url(#contrail)" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- Tiny silver airliner -->
+  <path d="M 232 20 L 245 20 L 249 18.5 L 245 20 L 238 14 L 241 20 L 238 26 L 241 20 L 233 20 L 230 16 Z" fill="#f1f5f9"/>
+</svg>

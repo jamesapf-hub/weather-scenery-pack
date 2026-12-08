@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320">
+  <defs>
+    <radialGradient id="lanGlow" cx="50%" cy="65%" r="55%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="55%" stop-color="#fb923c" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#ea580c" stop-opacity="0.65"/>
+    </radialGradient>
+    <filter id="lanBlur" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="3.2"/>
+    </filter>
+  </defs>
+  <g>
+    <circle cx="118" cy="184" r="10" fill="#fb923c" opacity="0.35" filter="url(#lanBlur)"/>
+    <path d="M 112 178 C 112 173, 124 173, 124 178 L 122 190 L 114 190 Z" fill="url(#lanGlow)"/>
+    <circle cx="204" cy="138" r="8" fill="#fb923c" opacity="0.32" filter="url(#lanBlur)"/>
+    <path d="M 199 133 C 199 129, 209 129, 209 133 L 207 143 L 201 143 Z" fill="url(#lanGlow)"/>
+    <circle cx="298" cy="198" r="11" fill="#fb923c" opacity="0.36" filter="url(#lanBlur)"/>
+    <path d="M 291 191 C 291 185, 305 185, 305 191 L 303 205 L 293 205 Z" fill="url(#lanGlow)"/>
+    <circle cx="364" cy="120" r="7" fill="#fb923c" opacity="0.28" filter="url(#lanBlur)"/>
+    <path d="M 360 116 C 360 112, 368 112, 368 116 L 366.5 124 L 361.5 124 Z" fill="url(#lanGlow)"/>
+  </g>
+</svg>
