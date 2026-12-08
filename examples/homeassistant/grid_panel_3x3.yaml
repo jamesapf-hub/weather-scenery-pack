@@ -11,6 +11,9 @@ views:
       - type: custom:weather-scenery-card
         weather_entity: weather.home
         sun_entity: sun.sun
+        # Optional: pair with Google Weather or a mm/h rain sensor for Drizzle / Light Rain / Rain / Heavy Rain scaling
+        # condition_entity: sensor.google_weather_weather_condition
+        # precip_entity: sensor.google_weather_precipitation_intensity
         aspect_ratio: 1:1
         hemisphere: north
         asset_base: /local/weather_scenes

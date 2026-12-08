@@ -169,6 +169,8 @@ class WeatherSceneryCard extends HTMLElement {
     this._config = {
       weather_entity: config.weather_entity,
       sun_entity: config.sun_entity || 'sun.sun',
+      condition_entity: config.condition_entity || '',
+      precip_entity: config.precip_entity || '',
       aurora_entity: config.aurora_entity || '',
       hemisphere: config.hemisphere === 'south' ? 'south' : 'north',
       aspect_ratio: aspect,
@@ -749,8 +751,61 @@ class WeatherSceneryCard extends HTMLElement {
     }
   }
 
+  _getPrecipInfo(cond) {
+    let condText = '';
+    if (this._config.condition_entity && this._hass) {
+      const raw = String(this._hass.states[this._config.condition_entity]?.state || '').trim();
+      if (raw && !['unknown', 'unavailable', 'none'].includes(raw.toLowerCase())) {
+        condText = raw;
+      }
+    }
+
+    let rate = null;
+    let namedTier = '';
+    if (this._config.precip_entity && this._hass) {
+      const pObj = this._hass.states[this._config.precip_entity];
+      if (pObj) {
+        const s = String(pObj.state || '').trim().toLowerCase();
+        const num = Number(s);
+        if (!Number.isNaN(num) && s !== '') {
+          rate = num;
+        } else if (pObj.attributes?.precip_mm_h != null && !Number.isNaN(Number(pObj.attributes.precip_mm_h))) {
+          rate = Number(pObj.attributes.precip_mm_h);
+        }
+        if (['drizzle', 'light', 'moderate', 'heavy'].includes(s)) {
+          namedTier = s;
+        }
+      }
+    }
+
+    const low = condText.toLowerCase();
+    let tier = 'moderate';
+    if (low.includes('drizzle') || low.includes('mist') || (rate !== null && rate > 0 && rate < 0.5)) {
+      tier = 'drizzle';
+    } else if (low.includes('heavy') || low.includes('downpour') || low.includes('torrential') || cond === 'pouring' || cond === 'lightning-rainy' || (rate !== null && rate >= 7.5)) {
+      tier = 'heavy';
+    } else if (low.includes('light') || (rate !== null && rate >= 0.5 && rate < 2.5) || namedTier === 'light') {
+      tier = 'light';
+    } else if (namedTier) {
+      tier = namedTier;
+    }
+
+    let label = condText;
+    if (!label) {
+      if (['rainy', 'pouring'].includes(cond) && (rate !== null || namedTier)) {
+        label = tier === 'drizzle' ? 'Drizzle' : tier === 'light' ? 'Light Rain' : tier === 'heavy' ? (cond === 'pouring' ? 'Downpour' : 'Heavy Rain') : 'Rain';
+      } else if (cond === 'snowy' && (rate !== null || namedTier)) {
+        label = (tier === 'drizzle' || tier === 'light') ? 'Light Snow' : tier === 'heavy' ? 'Heavy Snow' : 'Snow';
+      } else {
+        label = getWeatherLabel(cond);
+      }
+    }
+
+    return { tier, label, rate };
+  }
+
   _formatHudCondition(cond, showDate = true, now = new Date()) {
-    const condLabel = getWeatherLabel(cond);
+    const condLabel = this._getPrecipInfo(cond).label;
     if (!showDate) return condLabel;
     const dateStr = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
     return `${condLabel} · ${dateStr}`;
@@ -1190,7 +1245,8 @@ class WeatherSceneryCard extends HTMLElement {
     else this._stopMeteorBoost();
 
     const activeEggKey = this._activeEgg && Date.now() < this._eggExpiresAt ? this._activeEgg : '';
-    const renderKey = `${scene}|${cond}|${Math.round(temp)}|${Math.round(cov)}|${Math.round(elev)}|${Math.round(az)}|${kp}|${h}|${partyOn}|${activeEggKey}`;
+    const precipInfo = this._getPrecipInfo(cond);
+    const renderKey = `${scene}|${cond}|${precipInfo.tier}|${precipInfo.label}|${Math.round(temp)}|${Math.round(cov)}|${Math.round(elev)}|${Math.round(az)}|${kp}|${h}|${partyOn}|${activeEggKey}`;
     if (renderKey === this._lastRenderKey) return;
     this._lastRenderKey = renderKey;
 
@@ -1367,16 +1423,30 @@ class WeatherSceneryCard extends HTMLElement {
     const nearEl = this._root.querySelector('.precip-near');
     farEl.className = 'layer precip precip-far';
     nearEl.className = 'layer precip precip-near';
+    farEl.style.animationDuration = '';
+    nearEl.style.animationDuration = '';
     if (['rainy', 'pouring', 'lightning', 'lightning-rainy'].includes(cond)) {
-      farEl.style.display = 'block';
+      const rainTiers = {
+        drizzle: { farSvg: '', nearSvg: 'effects/rain_drizzle.svg', farOp: '0', nearOp: '0.82', farDur: '2.4s', nearDur: '2.1s' },
+        light: { farSvg: 'effects/rain_drizzle.svg', nearSvg: 'effects/rain_light.svg', farOp: '0.45', nearOp: '0.78', farDur: '2.1s', nearDur: '1.45s' },
+        moderate: { farSvg: 'effects/rain_far.svg', nearSvg: 'effects/rain_near.svg', farOp: '0.56', nearOp: '0.78', farDur: '1.08s', nearDur: '0.78s' },
+        heavy: { farSvg: 'effects/rain_near.svg', nearSvg: 'effects/rain_heavy.svg', farOp: '0.72', nearOp: '0.98', farDur: '0.68s', nearDur: '0.45s' },
+      };
+      const rt = rainTiers[precipInfo.tier] || rainTiers.moderate;
+      if (rt.farSvg) {
+        farEl.style.display = 'block';
+        farEl.classList.add('rain');
+        farEl.style.backgroundImage = `url('${this._asset(rt.farSvg)}')`;
+        farEl.style.opacity = rt.farOp;
+        farEl.style.animationDuration = rt.farDur;
+      } else {
+        farEl.style.display = 'none';
+      }
       nearEl.style.display = 'block';
-      farEl.classList.add('rain');
       nearEl.classList.add('rain');
-      farEl.style.backgroundImage = `url('${this._asset('effects/rain_far.svg')}')`;
-      nearEl.style.backgroundImage = `url('${this._asset('effects/rain_near.svg')}')`;
-      const op = cond === 'pouring' || cond === 'lightning-rainy' ? 0.95 : 0.72;
-      farEl.style.opacity = String(op * 0.7);
-      nearEl.style.opacity = String(op);
+      nearEl.style.backgroundImage = `url('${this._asset(rt.nearSvg)}')`;
+      nearEl.style.opacity = rt.nearOp;
+      nearEl.style.animationDuration = rt.nearDur;
     } else if (['snowy', 'snowy-rainy'].includes(cond)) {
       farEl.style.display = 'block';
       nearEl.style.display = 'block';
@@ -1384,8 +1454,17 @@ class WeatherSceneryCard extends HTMLElement {
       nearEl.classList.add('snow');
       farEl.style.backgroundImage = `url('${this._asset('effects/snow_far.svg')}')`;
       nearEl.style.backgroundImage = `url('${this._asset('effects/snow_near.svg')}')`;
-      farEl.style.opacity = '0.75';
-      nearEl.style.opacity = '0.92';
+      const snowTiers = {
+        drizzle: { farOp: '0.45', nearOp: '0.58', farDur: '11.5s', nearDur: '9.5s' },
+        light: { farOp: '0.52', nearOp: '0.68', farDur: '10.2s', nearDur: '8.4s' },
+        moderate: { farOp: '0.72', nearOp: '0.88', farDur: '7.2s', nearDur: '5.8s' },
+        heavy: { farOp: '0.86', nearOp: '0.98', farDur: '4.8s', nearDur: '3.8s' },
+      };
+      const st = snowTiers[precipInfo.tier] || snowTiers.moderate;
+      farEl.style.opacity = st.farOp;
+      nearEl.style.opacity = st.nearOp;
+      farEl.style.animationDuration = st.farDur;
+      nearEl.style.animationDuration = st.nearDur;
     } else if (cond === 'hail') {
       farEl.style.display = 'block';
       nearEl.style.display = 'block';
@@ -1421,7 +1500,7 @@ class WeatherSceneryCard extends HTMLElement {
     if (this._config.show_hud && !hasTiles) {
       hudEl.style.display = 'flex';
       hudEl.querySelector('.temp').textContent = `${Math.round(temp)}°`;
-      hudEl.querySelector('.cond').textContent = getWeatherLabel(cond);
+      hudEl.querySelector('.cond').textContent = precipInfo.label;
       const pill = hudEl.querySelector('.frost-pill');
       if (temp <= 1) {
         pill.style.display = 'inline-flex';
