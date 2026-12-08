@@ -37,14 +37,14 @@ Other apps can consume assets directly via `manifest.json` or raw URLs:
 - `https://cdn.jsdelivr.net/gh/jamesapf-hub/weather-scenery-pack@main/scenes/480x480/night_cloudy.jpg`
 - `https://cdn.jsdelivr.net/gh/jamesapf-hub/weather-scenery-pack@main/moons/daily/day_28.svg`
 
-## What's New in `v2.3`
+## What's New in `v2.4`
 
-### 1. Built-in Visual Widget-Grid Editor & Editable Data Widget (`weather-scenery-card-editor.js`)
-- **Zero-YAML Visual Editing in HA:** Open **Edit Dashboard → Edit Card** in Home Assistant to switch screen previews (`3×3 Panel`, `5×3 Tablet`, `6×4 Desktop`), click two squares to merge cells into a widget, toggle live `show_guides`, or lock a dedicated wall-panel dashboard to one grid size (`grid.lock_breakpoint`).
-- **Lazy-Loaded:** The editor (`dist/weather-scenery-card-editor.js`) is dynamically imported only inside HA's Edit Card dialog — zero extra bytes loaded on wall panels.
-- **Editable Weather / Data Widget (`weather_hud`):** Toggle `Temperature`, `Condition`, `Date`, `Clock Time`, `Feels Like`, `Humidity`, `Wind`, `Frost Pill`, and up to 3 custom `extra_entities` sensor pills right from the visual editor.
-- **Native Full-Height `light_slider` Widget:** Frosted-glass toggle + brightness slider + optional relay status dot + optional `Party Mode` swap that fills merged grid cells edge-to-edge without `card-mod`.
-- **Google Weather / 4-Tier Rain Intensity:** Optional `condition_entity` and `precip_entity` drive distinct `Drizzle`, `Light Rain`, `Rain`, and `Heavy Rain` SVG layers.
+### 1. Drag-to-Stretch Visual Widget-Grid Editor & Live Scene Preview (`weather-scenery-card-editor.js`)
+- **Zero-YAML Visual Editing in HA:** Open **Edit Dashboard → Edit Card** in Home Assistant to drag widgets across squares, drag bottom-right corners (`◢`) to stretch/merge cells, drag across empty squares to create merged widgets, pick **1-click starter templates** (`Panel 2×3 + 1×3`, `Split 2×2 + 2×1`, `Tablet 5×3`), switch screen previews (`3×3 Panel`, `5×3 Tablet`, `6×4 Desktop`), or lock a wall-panel dashboard to one grid size (`grid.lock_breakpoint`).
+- **Non-Destructive Live Preview Bar:** Test `Sunny`, `Light Rain`, `Heavy Rain`, `Snow`, `Storm`, `Full Moon`, `Christmas`, or trigger `UFO`, `Wolf`, `Santa`, `Witch`, and `Balloon` Easter eggs directly inside the editor without modifying saved YAML.
+- **Lazy-Loaded & HACS Auto-Path:** The editor (`dist/weather-scenery-card-editor.js`) lazy-loads only inside HA's Edit Card dialog (zero extra bytes on wall panels), and `asset_base` auto-detects from `import.meta.url` so both `/local/weather_scenes/` and `/hacsfiles/weather-scenery-pack/` installs work out of the box.
+- **Native Frosted-Glass Widgets:** Editable `weather_hud` (`Temp`, `Condition`, `Date`, `Time`, `Feels Like`, `Humidity`, `Wind`, `Frost Pill`, + up to 3 custom sensor pills), full-height `light_slider` (toggle + brightness slider + optional relay LED dot + `Party Mode` swap), `climate` (`−`/`+` target temp), `media` (track/artist + transport controls), `button`, `clock`, `sensor`, and embedded HA `card`.
+- **Seamless Widescreen Clouds & 4-Tier Rain Intensity:** Soft horizontal edge-masked parallax clouds for `16:9` tablets/desktops plus optional `condition_entity` and `precip_entity` driving distinct `Drizzle`, `Light Rain`, `Rain`, and `Heavy Rain` SVG layers.
 
 ### 2. Rare Context-Aware Easter Eggs (`easter_eggs`)
 - **Rare Probability + Cooldown:** Rolls on proximity wake (`wake_entity`, or every 15 min if unset) with `chance: 0.02` (`1 in 50`) and `cooldown_hours: 4` stored in `localStorage`.

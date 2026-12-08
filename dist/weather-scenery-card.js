@@ -108,6 +108,14 @@ function resolveGridCoord(val, maxSlots) {
   return clamp(n, 1, maxSlots);
 }
 
+function detectDefaultAssetBase() {
+  try {
+    const dir = new URL('./', import.meta.url).pathname.replace(/\/+$/, '');
+    if (dir && dir !== '/') return dir.replace(/\/dist$/, '');
+  } catch (_) {}
+  return '/local/weather_scenes';
+}
+
 class WeatherSceneryCard extends HTMLElement {
   constructor() {
     super();
@@ -133,6 +141,19 @@ class WeatherSceneryCard extends HTMLElement {
     this._breakpoint = 'panel';
     this._tileRecords = [];
     this._lastWeatherCond = 'sunny';
+    this._previewPreset = '';
+    this._onPreviewEvent = (ev) => {
+      const detail = ev?.detail || {};
+      if (detail.egg) {
+        this.triggerEasterEgg(detail.egg);
+      }
+      if (detail.preset !== undefined) {
+        this._previewPreset = detail.preset === 'live' ? '' : String(detail.preset || '');
+        this._lastRenderKey = '';
+        this._render();
+        this._updateGridStates();
+      }
+    };
     this._clockTimer = null;
     this._resizeObserver = null;
   }
@@ -148,7 +169,7 @@ class WeatherSceneryCard extends HTMLElement {
         set(h) { el._pendingHass = h; },
         get() { return el._pendingHass; },
       });
-      const url = new URL('./weather-scenery-card-editor.js?v=2.3.1', import.meta.url);
+      const url = new URL('./weather-scenery-card-editor.js?v=2.4.0', import.meta.url);
       import(url.href).catch((err) => console.error('weather-scenery-card-editor load failed', err));
     }
     return el;
@@ -197,7 +218,7 @@ class WeatherSceneryCard extends HTMLElement {
       aspect_ratio: aspect,
       resolution:
         config.resolution || (aspect === '16:9' || aspect === '9:16' ? 'hires' : '480x480'),
-      asset_base: String(config.asset_base || '/local/weather_scenes').replace(/\/+$/, ''),
+      asset_base: String(config.asset_base || detectDefaultAssetBase()).replace(/\/+$/, ''),
       show_hud: config.show_hud !== false,
       show_horizon_lights: config.show_horizon_lights !== false,
       enable_fireworks: config.enable_fireworks !== false,
@@ -248,9 +269,11 @@ class WeatherSceneryCard extends HTMLElement {
     this._buildGrid();
     this._render();
     this._checkUrlEgg();
+    window.addEventListener('wsp-preview', this._onPreviewEvent);
   }
 
   disconnectedCallback() {
+    window.removeEventListener('wsp-preview', this._onPreviewEvent);
     this._stopFireworks();
     this._stopLightning();
     this._stopMeteorBoost();
@@ -356,7 +379,7 @@ class WeatherSceneryCard extends HTMLElement {
         .meteor { top: 0; left: 0; width: 100%; height: 46%; background-size: 100% 100%; background-repeat: no-repeat; z-index: 2; animation: wspMeteor 18s linear infinite; }
         .meteor.boost { animation-duration: 6s; }
         .aurora { top: 0; left: 0; width: 100%; height: 50%; background-size: 100% 100%; background-repeat: no-repeat; z-index: 2; mix-blend-mode: screen; animation: wspAurora 14s ease-in-out infinite; }
-        .clouds { background-size: 100% 50%, 100% 50%; background-repeat: repeat-x, repeat-x; z-index: 2; transition: opacity 0.6s ease, filter 0.6s ease; animation: wspClouds 64s linear infinite; }
+        .clouds { background-size: max(480px, 55%) 50%, max(480px, 55%) 50%; background-repeat: repeat-x, repeat-x; -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%); z-index: 2; transition: opacity 0.6s ease, filter 0.6s ease; animation: wspClouds 64s linear infinite; }
         .trees { width: 100%; height: 100%; object-fit: cover; object-position: ${aspect === '16:9' ? '50% 76%' : '50% 50%'}; z-index: 3; transition: filter 0.5s ease; }
         .trees.sway { transform-origin: bottom center; animation: wspSway 4.8s ease-in-out infinite; }
         .precip { background-size: 50% 50%; background-repeat: repeat; z-index: 4; }
@@ -599,6 +622,44 @@ class WeatherSceneryCard extends HTMLElement {
         .tile-card-wrap { width: 100%; height: auto; display: flex; flex-direction: column; justify-content: center; }
         .tile-card-wrap.stretch { height: 100%; }
         .tile-card-wrap.stretch > * { height: 100%; }
+        .tile-climate, .tile-media {
+          width: 100%;
+          height: 100%;
+          border-radius: 18px;
+          padding: 12px 14px;
+          box-sizing: border-box;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: 8px;
+          color: #f8fafc;
+          background: linear-gradient(155deg, rgba(30, 41, 59, 0.52) 0%, rgba(15, 23, 42, 0.70) 100%);
+          border: 1px solid rgba(255, 255, 255, 0.22);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+          transition: background 0.25s ease, border-color 0.25s ease;
+        }
+        .tile-climate.heating { background: linear-gradient(145deg, rgba(234, 88, 12, 0.34) 0%, rgba(154, 52, 18, 0.24) 100%); border-color: rgba(251, 146, 60, 0.50); }
+        .tile-climate.cooling { background: linear-gradient(145deg, rgba(14, 165, 233, 0.34) 0%, rgba(3, 105, 161, 0.24) 100%); border-color: rgba(56, 189, 248, 0.50); }
+        .tile-media.playing { background: linear-gradient(145deg, rgba(99, 102, 241, 0.34) 0%, rgba(15, 23, 42, 0.62) 100%); border-color: rgba(129, 140, 248, 0.52); }
+        .tc-head, .tm-head { display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
+        .tc-head ha-icon, .tm-head ha-icon { --mdc-icon-size: 22px; flex-shrink: 0; color: #e2e8f0; }
+        .tile-climate.heating .tc-head ha-icon { color: #fb923c; }
+        .tile-climate.cooling .tc-head ha-icon { color: #38bdf8; }
+        .tile-media.playing .tm-head ha-icon { color: #a5b4fc; }
+        .tc-info, .tm-info { min-width: 0; flex: 1; text-align: left; }
+        .tc-name, .tm-title { font-size: 14px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tc-sub, .tm-sub { font-size: 11.5px; opacity: 0.80; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tc-controls, .tm-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .tc-target { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+        .tc-btn, .tm-btn {
+          width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+          background: rgba(255,255,255,0.10); color: #f8fafc; display: inline-flex; align-items: center; justify-content: center;
+          cursor: pointer; font-size: 18px; font-weight: 600; flex-shrink: 0;
+        }
+        .tc-btn:active, .tm-btn:active { transform: scale(0.92); }
+        .tm-btn ha-icon { --mdc-icon-size: 18px; }
         .tile-card-wrap.glass {
           border-radius: 16px;
           background: rgba(15, 23, 42, 0.42);
@@ -858,6 +919,70 @@ class WeatherSceneryCard extends HTMLElement {
         };
         slider.addEventListener('change', commitSlider);
         slider.addEventListener('pointerup', () => { rec.dragging = false; });
+      } else if (tType === 'climate') {
+        const icon = escapeHtml(tile.icon || 'mdi:thermostat');
+        const name = escapeHtml(tile.name || 'Climate');
+        const step = Number(tile.step || 0.5);
+        slot.innerHTML = `
+          <div class="tile-climate">
+            <div class="tc-head">
+              <ha-icon icon="${icon}"></ha-icon>
+              <div class="tc-info">
+                <div class="tc-name">${name}</div>
+                <div class="tc-sub">--</div>
+              </div>
+            </div>
+            <div class="tc-controls">
+              <button type="button" class="tc-btn tc-down">−</button>
+              <span class="tc-target">--°</span>
+              <button type="button" class="tc-btn tc-up">+</button>
+            </div>
+          </div>
+        `;
+        slot.querySelector('.tc-head').addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (tile.entity) this._runTileAction({ action: 'more-info' }, tile);
+        });
+        const adjust = (delta) => (ev) => {
+          ev.stopPropagation();
+          if (!this._hass || !tile.entity) return;
+          const cur = Number(this._hass.states[tile.entity]?.attributes?.temperature ?? 20);
+          const next = Math.round((cur + delta) * 10) / 10;
+          this._hass.callService('climate', 'set_temperature', { entity_id: tile.entity, temperature: next });
+        };
+        slot.querySelector('.tc-down').addEventListener('click', adjust(-step));
+        slot.querySelector('.tc-up').addEventListener('click', adjust(step));
+      } else if (tType === 'media') {
+        const icon = escapeHtml(tile.icon || 'mdi:music');
+        const name = escapeHtml(tile.name || 'Media');
+        slot.innerHTML = `
+          <div class="tile-media">
+            <div class="tm-head">
+              <ha-icon icon="${icon}"></ha-icon>
+              <div class="tm-info">
+                <div class="tm-title">${name}</div>
+                <div class="tm-sub">Idle</div>
+              </div>
+            </div>
+            <div class="tm-controls">
+              <button type="button" class="tm-btn tm-prev"><ha-icon icon="mdi:skip-previous"></ha-icon></button>
+              <button type="button" class="tm-btn tm-play"><ha-icon icon="mdi:play"></ha-icon></button>
+              <button type="button" class="tm-btn tm-next"><ha-icon icon="mdi:skip-next"></ha-icon></button>
+            </div>
+          </div>
+        `;
+        slot.querySelector('.tm-head').addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (tile.entity) this._runTileAction({ action: 'more-info' }, tile);
+        });
+        const mediaCmd = (svc) => (ev) => {
+          ev.stopPropagation();
+          if (!this._hass || !tile.entity) return;
+          this._hass.callService('media_player', svc, { entity_id: tile.entity });
+        };
+        slot.querySelector('.tm-prev').addEventListener('click', mediaCmd('media_previous_track'));
+        slot.querySelector('.tm-play').addEventListener('click', mediaCmd('media_play_pause'));
+        slot.querySelector('.tm-next').addEventListener('click', mediaCmd('media_next_track'));
       } else if (tType === 'clock') {
         slot.innerHTML = `<div class="tile-clock"><div class="c-time"></div><div class="c-date"></div></div>`;
         const clkEl = slot.querySelector('.tile-clock');
@@ -1187,6 +1312,41 @@ class WeatherSceneryCard extends HTMLElement {
             dotEl.style.display = 'none';
           }
         }
+        return;
+      }
+
+      if (rec.type === 'climate') {
+        const card = rec.slot.querySelector('.tile-climate');
+        const nameEl = rec.slot.querySelector('.tc-name');
+        const subEl = rec.slot.querySelector('.tc-sub');
+        const tgtEl = rec.slot.querySelector('.tc-target');
+        const stObj = rec.tile.entity ? this._hass.states[rec.tile.entity] : null;
+        if (!card || !stObj) return;
+        const a = stObj.attributes || {};
+        const hvac = String(stObj.state || 'off').toLowerCase();
+        const act = String(a.hvac_action || hvac).toLowerCase();
+        card.classList.toggle('heating', act === 'heating' || hvac === 'heat');
+        card.classList.toggle('cooling', act === 'cooling' || hvac === 'cool');
+        if (nameEl && !rec.tile.name) nameEl.textContent = a.friendly_name || 'Climate';
+        const curT = a.current_temperature != null ? `${Number(a.current_temperature).toFixed(1)}°` : '--';
+        if (subEl) subEl.textContent = `${curT} · ${act.charAt(0).toUpperCase() + act.slice(1)}`;
+        if (tgtEl) tgtEl.textContent = a.temperature != null ? `${Number(a.temperature).toFixed(1)}°` : '--°';
+        return;
+      }
+
+      if (rec.type === 'media') {
+        const card = rec.slot.querySelector('.tile-media');
+        const titleEl = rec.slot.querySelector('.tm-title');
+        const subEl = rec.slot.querySelector('.tm-sub');
+        const playIcon = rec.slot.querySelector('.tm-play ha-icon');
+        const stObj = rec.tile.entity ? this._hass.states[rec.tile.entity] : null;
+        if (!card || !stObj) return;
+        const a = stObj.attributes || {};
+        const isPlaying = stObj.state === 'playing';
+        card.classList.toggle('playing', isPlaying);
+        if (titleEl) titleEl.textContent = a.media_title || rec.tile.name || a.friendly_name || 'Media';
+        if (subEl) subEl.textContent = a.media_artist || (isPlaying ? 'Playing' : stObj.state === 'paused' ? 'Paused' : 'Idle');
+        if (playIcon) playIcon.setAttribute('icon', isPlaying ? 'mdi:pause' : 'mdi:play');
         return;
       }
 
@@ -1524,14 +1684,28 @@ class WeatherSceneryCard extends HTMLElement {
     const m = now.getMonth() + 1;
     const d = now.getDate();
     const h = now.getHours();
-    const cond = String(weather.state || 'sunny');
+    let cond = String(weather.state || 'sunny');
     const attrs = weather.attributes || {};
-    const temp = Number(attrs.temperature ?? 12);
-    const cov = Number(attrs.cloud_coverage ?? 0);
-    const wind = Number(attrs.wind_speed ?? 0);
-    const elev = Number(sun?.attributes?.elevation ?? -15);
+    let temp = Number(attrs.temperature ?? 12);
+    let cov = Number(attrs.cloud_coverage ?? 0);
+    let wind = Number(attrs.wind_speed ?? 0);
+    let elev = Number(sun?.attributes?.elevation ?? -15);
     const rising = Boolean(sun?.attributes?.rising);
-    const az = Number(sun?.attributes?.azimuth ?? 180);
+    let az = Number(sun?.attributes?.azimuth ?? 180);
+    let previewTier = '';
+    let previewForceScene = '';
+    let previewFullMoon = false;
+
+    if (this._previewPreset) {
+      const p = this._previewPreset;
+      if (p === 'sunny') { cond = 'sunny'; temp = 22; cov = 12; wind = 8; elev = 42; az = 165; }
+      else if (p === 'light_rain') { cond = 'rainy'; temp = 10; cov = 85; wind = 14; elev = -12; previewTier = 'light'; }
+      else if (p === 'heavy_rain') { cond = 'pouring'; temp = 9; cov = 100; wind = 28; elev = -12; previewTier = 'heavy'; }
+      else if (p === 'snow') { cond = 'snowy'; temp = -1; cov = 92; wind = 10; elev = -12; previewTier = 'moderate'; }
+      else if (p === 'storm') { cond = 'lightning-rainy'; temp = 14; cov = 100; wind = 34; elev = -15; previewTier = 'heavy'; }
+      else if (p === 'full_moon') { cond = 'clear-night'; temp = 8; cov = 10; wind = 6; elev = -20; previewFullMoon = true; }
+      else if (p === 'christmas') { cond = 'snowy'; temp = 0; cov = 40; wind = 6; elev = -18; previewForceScene = 'event_christmas'; previewTier = 'light'; }
+    }
 
     const auroraState = this._config.aurora_entity ? this._hass.states[this._config.aurora_entity] : null;
     const kp = auroraState ? Number(auroraState.state || 0) : 0;
@@ -1543,11 +1717,12 @@ class WeatherSceneryCard extends HTMLElement {
     const night = elev < -6;
     const dawn = elev >= -6 && elev <= 8 && rising;
     const dusk = elev >= -6 && elev <= 8 && !rising;
-    const lunarNum = computeLunarDayNumber(now);
+    const lunarNum = previewFullMoon ? 15 : computeLunarDayNumber(now);
     const fullMoon = lunarNum >= 14 && lunarNum <= 16;
 
     let scene = 'day_sunny';
-    if (m === 12 && (d === 24 || d === 25)) scene = 'event_christmas';
+    if (previewForceScene) scene = previewForceScene;
+    else if (m === 12 && (d === 24 || d === 25)) scene = 'event_christmas';
     else if (m === 10 && d >= 28 && d <= 31 && night) scene = 'event_halloween';
     else if (dawn) scene = 'day_dawn';
     else if (dusk) scene = 'day_dusk';
@@ -1577,8 +1752,10 @@ class WeatherSceneryCard extends HTMLElement {
     else this._stopMeteorBoost();
 
     const activeEggKey = this._activeEgg && Date.now() < this._eggExpiresAt ? this._activeEgg : '';
-    const precipInfo = this._getPrecipInfo(cond);
-    const renderKey = `${scene}|${cond}|${precipInfo.tier}|${precipInfo.label}|${Math.round(temp)}|${Math.round(cov)}|${Math.round(elev)}|${Math.round(az)}|${kp}|${h}|${partyOn}|${activeEggKey}`;
+    const precipInfo = previewTier
+      ? { tier: previewTier, label: getWeatherLabel(cond), rate: null }
+      : this._getPrecipInfo(cond);
+    const renderKey = `${scene}|${cond}|${precipInfo.tier}|${precipInfo.label}|${Math.round(temp)}|${Math.round(cov)}|${Math.round(elev)}|${Math.round(az)}|${kp}|${h}|${partyOn}|${activeEggKey}|${this._previewPreset}`;
     if (renderKey === this._lastRenderKey) return;
     this._lastRenderKey = renderKey;
 
@@ -1615,7 +1792,7 @@ class WeatherSceneryCard extends HTMLElement {
       sunEl.style.display = 'none';
       const pMoon = computeMoonArcProgress(now);
       moonEl.style.display = 'block';
-      moonEl.src = this._asset(`moons/daily/${computeLunarDay(now)}.svg`);
+      moonEl.src = this._asset(`moons/daily/${previewFullMoon ? 'day_15' : computeLunarDay(now)}.svg`);
       moonEl.style.width = '11.67%';
       moonEl.style.height = '11.67%';
       moonEl.style.left = `${(16 + 68 * pMoon).toFixed(1)}%`;

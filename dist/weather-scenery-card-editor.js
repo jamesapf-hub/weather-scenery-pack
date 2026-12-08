@@ -19,6 +19,8 @@ function resolveCoord(val, maxSlots) {
 const TYPE_LABELS = {
   weather_hud: 'Weather / Data',
   light_slider: 'Light Slider',
+  climate: 'Climate',
+  media: 'Media Player',
   button: 'Button',
   clock: 'Clock',
   sensor: 'Sensor',
@@ -28,6 +30,8 @@ const TYPE_LABELS = {
 const TYPE_COLORS = {
   weather_hud: 'rgba(56, 189, 248, 0.28)',
   light_slider: 'rgba(245, 158, 11, 0.30)',
+  climate: 'rgba(234, 88, 12, 0.30)',
+  media: 'rgba(139, 92, 246, 0.30)',
   button: 'rgba(99, 102, 241, 0.28)',
   clock: 'rgba(16, 185, 129, 0.26)',
   sensor: 'rgba(236, 72, 153, 0.26)',
@@ -44,6 +48,7 @@ class WeatherSceneryCardEditor extends HTMLElement {
     this._selectedIdx = 0;
     this._drag = null;
     this._previewBox = null;
+    this._activePreviewPreset = 'live';
   }
 
   connectedCallback() {
@@ -55,6 +60,13 @@ class WeatherSceneryCardEditor extends HTMLElement {
     delete this._pendingHass;
     if (pHass) this._hass = pHass;
     if (pCfg) this.setConfig(pCfg);
+  }
+
+  disconnectedCallback() {
+    if (this._activePreviewPreset !== 'live') {
+      this._activePreviewPreset = 'live';
+      window.dispatchEvent(new CustomEvent('wsp-preview', { detail: { preset: 'live' } }));
+    }
   }
 
   setConfig(config) {
@@ -129,6 +141,62 @@ class WeatherSceneryCardEditor extends HTMLElement {
     ghost.textContent = `${col_span}×${row_span}`;
   }
 
+  _applyTemplate(tplId) {
+    const curTiles = this._config.tiles || [];
+    const existingLight = curTiles.find((t) => t.type === 'light_slider' || String(t.entity || '').startsWith('light.'));
+    const existingClimate = curTiles.find((t) => t.type === 'climate' || String(t.entity || '').startsWith('climate.'));
+    const existingMedia = curTiles.find((t) => t.type === 'media' || String(t.entity || '').startsWith('media_player.'));
+    const lightEntity = existingLight?.entity || this._entityList(['light'])[0] || 'light.living_room';
+    const lightName = existingLight?.name || 'Lounge Light';
+    const climateEntity = existingClimate?.entity || this._entityList(['climate'])[0] || '';
+    const mediaEntity = existingMedia?.entity || this._entityList(['media_player'])[0] || '';
+
+    const lightBase = {
+      type: 'light_slider',
+      valign: 'stretch',
+      entity: lightEntity,
+      name: lightName,
+      icon: existingLight?.icon || 'mdi:ceiling-light',
+      ...(existingLight?.indicator_entity ? { indicator_entity: existingLight.indicator_entity } : {}),
+      ...(existingLight?.party_entity ? { party_entity: existingLight.party_entity } : {}),
+      ...(existingLight?.party_off_entity ? { party_off_entity: existingLight.party_off_entity } : {}),
+      ...(existingLight?.media_entity ? { media_entity: existingLight.media_entity } : {}),
+    };
+
+    if (tplId === 'panel_default') {
+      this._bp = 'panel';
+      this._config.grid.panel = { cols: 3, rows: 3 };
+      this._config.grid.lock_breakpoint = 'panel';
+      this._config.tiles = [
+        { col: 1, row: 1, col_span: 3, row_span: 2, type: 'weather_hud', show_temp: true, show_condition: true, show_date: true, fade: false },
+        { col: 1, row: 3, col_span: 3, row_span: 1, ...lightBase },
+      ];
+    } else if (tplId === 'panel_split') {
+      this._bp = 'panel';
+      this._config.grid.panel = { cols: 3, rows: 3 };
+      this._config.grid.lock_breakpoint = 'panel';
+      this._config.tiles = [
+        { col: 1, row: 1, col_span: 2, row_span: 2, type: 'weather_hud', show_temp: true, show_condition: true, show_date: true, align: 'left', fade: false },
+        { col: 3, row: 1, col_span: 1, row_span: 2, type: 'button', name: 'Quick Toggle', icon: 'mdi:lightbulb-group' },
+        { col: 1, row: 3, col_span: 3, row_span: 1, ...lightBase },
+      ];
+    } else if (tplId === 'tablet_5x3') {
+      this._bp = 'tablet';
+      this._config.grid.tablet = { cols: 5, rows: 3 };
+      delete this._config.grid.lock_breakpoint;
+      this._config.tiles = [
+        { col: 1, row: 1, col_span: 3, row_span: 2, type: 'weather_hud', show_temp: true, show_condition: true, show_date: true, show_feels_like: true, fade: false },
+        { col: 4, row: 1, col_span: 2, row_span: 1, type: 'clock', fade: false },
+        { col: 1, row: 3, col_span: 3, row_span: 1, ...lightBase },
+        { col: 4, row: 2, col_span: 2, row_span: 1, type: 'climate', entity: climateEntity, name: 'Climate', icon: 'mdi:thermostat' },
+        { col: 4, row: 3, col_span: 2, row_span: 1, type: 'media', entity: mediaEntity, name: 'Speaker', icon: 'mdi:music' },
+      ];
+    }
+    this._selectedIdx = 0;
+    this._emit();
+    this._render();
+  }
+
   _render() {
     const cfg = this._config || {};
     const grid = cfg.grid || {};
@@ -140,6 +208,8 @@ class WeatherSceneryCardEditor extends HTMLElement {
     const weatherEntities = this._entityList(['weather']);
     const sensorEntities = this._entityList(['sensor', 'weather']);
     const lightEntities = this._entityList(['light', 'switch', 'input_boolean']);
+    const climateEntities = this._entityList(['climate']);
+    const mediaEntities = this._entityList(['media_player']);
 
     const gridCellsHtml = [];
     for (let r = 1; r <= rows; r += 1) {
@@ -174,6 +244,8 @@ class WeatherSceneryCardEditor extends HTMLElement {
     const dlWeather = `<datalist id="wsp-weather-ent">${weatherEntities.map((e) => `<option value="${esc(e)}"></option>`).join('')}</datalist>`;
     const dlSensor = `<datalist id="wsp-sensor-ent">${sensorEntities.map((e) => `<option value="${esc(e)}"></option>`).join('')}</datalist>`;
     const dlLight = `<datalist id="wsp-light-ent">${lightEntities.map((e) => `<option value="${esc(e)}"></option>`).join('')}</datalist>`;
+    const dlClimate = `<datalist id="wsp-climate-ent">${climateEntities.map((e) => `<option value="${esc(e)}"></option>`).join('')}</datalist>`;
+    const dlMedia = `<datalist id="wsp-media-ent">${mediaEntities.map((e) => `<option value="${esc(e)}"></option>`).join('')}</datalist>`;
 
     const aspectPreview = this._bp === 'panel' ? '1 / 1' : this._bp === 'tablet' ? '5 / 3' : '16 / 10';
     const mergeHint = 'Drag a widget to move it, drag its bottom-right corner to stretch it, or drag across empty squares to create a merged widget.';
@@ -288,7 +360,7 @@ class WeatherSceneryCardEditor extends HTMLElement {
         .pill-row { display: grid; grid-template-columns: 1.5fr 1fr 1fr auto; gap: 6px; align-items: end; margin-top: 6px; }
         details summary { cursor: pointer; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.85; }
       </style>
-      ${dlAll}${dlWeather}${dlSensor}${dlLight}
+      ${dlAll}${dlWeather}${dlSensor}${dlLight}${dlClimate}${dlMedia}
       <div class="wrap">
         <div class="sec">
           <div class="sec-title">
@@ -299,6 +371,12 @@ class WeatherSceneryCardEditor extends HTMLElement {
             <button type="button" data-bp="panel" class="${this._bp === 'panel' ? 'active' : ''}">Panel (${grid.panel?.cols || 3}×${grid.panel?.rows || 3})</button>
             <button type="button" data-bp="tablet" class="${this._bp === 'tablet' ? 'active' : ''}">Tablet (${grid.tablet?.cols || 5}×${grid.tablet?.rows || 3})</button>
             <button type="button" data-bp="desktop" class="${this._bp === 'desktop' ? 'active' : ''}">Desktop (${grid.desktop?.cols || 6}×${grid.desktop?.rows || 4})</button>
+          </div>
+          <div class="seg" style="margin-top:8px;">
+            <span style="font-size:11px;opacity:0.75;align-self:center;font-weight:600;">Templates:</span>
+            <button type="button" class="tpl-btn" data-tpl="panel_default">Panel 2×3 + 1×3</button>
+            <button type="button" class="tpl-btn" data-tpl="panel_split">Split 2×2 + 2×1</button>
+            <button type="button" class="tpl-btn" data-tpl="tablet_5x3">Tablet 5×3</button>
           </div>
           <div class="row">
             <div class="field"><label>Columns (${this._bp})</label><input type="number" min="1" max="8" id="bp-cols" value="${cols}" /></div>
@@ -320,7 +398,33 @@ class WeatherSceneryCardEditor extends HTMLElement {
           </div>
         </div>
 
-        ${sel ? this._renderInspector(sel, cols, rows) : '<div class="sec"><div class="hint">No widget selected. Click two squares above or "+ Add Widget".</div></div>'}
+        ${sel ? this._renderInspector(sel, cols, rows) : '<div class="sec"><div class="hint">No widget selected. Drag across empty squares above or click "+ Add Widget".</div></div>'}
+
+        <div class="sec">
+          <div class="sec-title"><span>Live Preview (Does Not Save)</span></div>
+          <div class="seg">
+            ${[
+              ['live', 'Live'],
+              ['sunny', 'Sunny'],
+              ['light_rain', 'Light Rain'],
+              ['heavy_rain', 'Heavy Rain'],
+              ['snow', 'Snow'],
+              ['storm', 'Storm'],
+              ['full_moon', 'Full Moon'],
+              ['christmas', 'Christmas'],
+            ].map(([k, lbl]) => `<button type="button" class="prev-btn${this._activePreviewPreset === k ? ' active' : ''}" data-preset="${k}">${lbl}</button>`).join('')}
+          </div>
+          <div class="seg" style="margin-top:8px;">
+            <span style="font-size:11px;opacity:0.75;align-self:center;font-weight:600;">Test Egg:</span>
+            ${[
+              ['ufo', 'UFO'],
+              ['wolf', 'Wolf'],
+              ['santa', 'Santa'],
+              ['witch', 'Witch'],
+              ['balloon', 'Balloon'],
+            ].map(([k, lbl]) => `<button type="button" class="egg-btn" data-egg="${k}">${lbl}</button>`).join('')}
+          </div>
+        </div>
 
         <details class="sec">
           <summary>Background Weather & Easter Eggs</summary>
@@ -412,6 +516,23 @@ class WeatherSceneryCardEditor extends HTMLElement {
           <div class="field"><label>Party Turn-Off Entity</label><input list="wsp-all-ent" class="t-in" data-k="party_off_entity" value="${esc(t.party_off_entity || '')}" /></div>
         </div>
       `;
+    } else if (tType === 'climate') {
+      specificHtml = `
+        <div class="row">
+          <div class="field"><label>Climate Entity</label><input list="wsp-climate-ent" class="t-in" data-k="entity" value="${esc(t.entity || '')}" /></div>
+          <div class="field"><label>Name</label><input class="t-in" data-k="name" value="${esc(t.name || '')}" /></div>
+          <div class="field"><label>Icon</label><input class="t-in" data-k="icon" value="${esc(t.icon || 'mdi:thermostat')}" /></div>
+          <div class="field"><label>Temp Step</label><input type="number" step="0.5" min="0.5" max="2" class="t-num" data-k="step" value="${t.step ?? 0.5}" /></div>
+        </div>
+      `;
+    } else if (tType === 'media') {
+      specificHtml = `
+        <div class="row">
+          <div class="field"><label>Media Player Entity</label><input list="wsp-media-ent" class="t-in" data-k="entity" value="${esc(t.entity || '')}" /></div>
+          <div class="field"><label>Name</label><input class="t-in" data-k="name" value="${esc(t.name || '')}" /></div>
+          <div class="field"><label>Icon</label><input class="t-in" data-k="icon" value="${esc(t.icon || 'mdi:music')}" /></div>
+        </div>
+      `;
     } else if (tType === 'clock') {
       specificHtml = `
         <div class="row">
@@ -487,6 +608,24 @@ class WeatherSceneryCardEditor extends HTMLElement {
         this._drag = null;
         this._previewBox = null;
         this._render();
+      });
+    });
+
+    r.querySelectorAll('.tpl-btn').forEach((btn) => {
+      btn.addEventListener('click', () => this._applyTemplate(btn.dataset.tpl));
+    });
+
+    r.querySelectorAll('.prev-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this._activePreviewPreset = btn.dataset.preset;
+        window.dispatchEvent(new CustomEvent('wsp-preview', { detail: { preset: this._activePreviewPreset } }));
+        this._render();
+      });
+    });
+
+    r.querySelectorAll('.egg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.dispatchEvent(new CustomEvent('wsp-preview', { detail: { egg: btn.dataset.egg } }));
       });
     });
 
