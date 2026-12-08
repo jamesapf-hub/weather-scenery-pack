@@ -137,6 +137,14 @@ class WeatherSceneryCard extends HTMLElement {
     this._resizeObserver = null;
   }
 
+  static async getConfigElement() {
+    if (!customElements.get('weather-scenery-card-editor')) {
+      const url = new URL('./weather-scenery-card-editor.js', import.meta.url);
+      await import(url.href);
+    }
+    return document.createElement('weather-scenery-card-editor');
+  }
+
   static getStubConfig() {
     return {
       weather_entity: 'weather.home',
@@ -154,8 +162,12 @@ class WeatherSceneryCard extends HTMLElement {
         panel: { cols: 3, rows: 3 },
         tablet: { cols: 5, rows: 3 },
         desktop: { cols: 6, rows: 4 },
+        gap: '10px',
+        padding: '16px',
       },
-      tiles: [],
+      tiles: [
+        { col: 1, row: 1, col_span: 3, row_span: 2, type: 'weather_hud', show_date: true, fade: false },
+      ],
     };
   }
 
@@ -197,6 +209,7 @@ class WeatherSceneryCard extends HTMLElement {
         gap: gridCfg.gap || '10px',
         padding: gridCfg.padding || '14px',
         row_template: gridCfg.row_template || '',
+        lock_breakpoint: ['panel', 'tablet', 'desktop'].includes(gridCfg.lock_breakpoint) ? gridCfg.lock_breakpoint : '',
         show_guides: Boolean(gridCfg.show_guides),
         fade_entity: gridCfg.fade_entity || '',
         tap_sky_toggles_fade: gridCfg.tap_sky_toggles_fade !== false,
@@ -258,13 +271,19 @@ class WeatherSceneryCard extends HTMLElement {
     return `${this._config.asset_base}/${relPath}`;
   }
 
+  _resolveBreakpoint(width) {
+    const locked = this._config.grid?.lock_breakpoint;
+    if (locked) return locked;
+    return width <= 540 ? 'panel' : width <= 920 ? 'tablet' : 'desktop';
+  }
+
   _setupObservers() {
     if (!this._root) return;
     if (!this._resizeObserver && typeof ResizeObserver !== 'undefined') {
       this._resizeObserver = new ResizeObserver((entries) => {
         for (const entry of entries) {
           const w = entry.contentRect.width || 480;
-          const nextBp = w <= 540 ? 'panel' : w <= 920 ? 'tablet' : 'desktop';
+          const nextBp = this._resolveBreakpoint(w);
           this._stageWidth = w;
           if (nextBp !== this._breakpoint) {
             this._breakpoint = nextBp;
@@ -459,6 +478,11 @@ class WeatherSceneryCard extends HTMLElement {
         .tile-hud.hud-medium .t-cond { margin-top: 6px; font-size: clamp(13px, 3.2vw, 16px); font-weight: 500; opacity: 0.94; }
         .tile-hud.hud-compact .t-temp { font-size: clamp(32px, 8vw, 44px); font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
         .tile-hud.hud-compact .t-cond { margin-top: 4px; font-size: 12.5px; font-weight: 600; opacity: 0.94; }
+        .tile-hud .t-time { margin-bottom: 4px; font-size: clamp(18px, 4.5vw, 26px); font-weight: 500; opacity: 0.92; letter-spacing: -0.01em; }
+        .tile-hud .t-meta { margin-top: 5px; font-size: 12px; font-weight: 500; opacity: 0.84; }
+        .tile-hud .t-pills { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+        .tile-hud .t-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #f1f5f9; background: rgba(15, 23, 42, 0.42); border: 1px solid rgba(255,255,255,0.20); }
+        .tile-hud .t-pill ha-icon { --mdc-icon-size: 13px; }
         .tile-hud .t-frost { margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 700; color: #e0f2fe; background: rgba(186,230,253,0.16); border: 1px solid rgba(186,230,253,0.36); }
         .tile-clock {
           width: 100%;
@@ -471,8 +495,101 @@ class WeatherSceneryCard extends HTMLElement {
         }
         .tile-clock .c-time { font-size: clamp(24px, 5.5vw, 38px); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
         .tile-clock .c-date { margin-top: 4px; font-size: 12px; font-weight: 600; opacity: 0.88; }
+        .tile-light {
+          position: relative;
+          width: 100%;
+          height: 100%;
+          border-radius: 22px;
+          padding: 14px 18px;
+          box-sizing: border-box;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: 10px;
+          color: #f8fafc;
+          background: linear-gradient(155deg, rgba(30, 41, 59, 0.52) 0%, rgba(15, 23, 42, 0.70) 100%);
+          border: 1px solid rgba(255, 255, 255, 0.24);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+          transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .tile-light.active {
+          background: linear-gradient(145deg, rgba(245, 158, 11, 0.36) 0%, rgba(180, 83, 9, 0.24) 100%);
+          border-color: rgba(251, 191, 36, 0.52);
+          box-shadow: 0 10px 30px rgba(245, 158, 11, 0.24);
+        }
+        .tile-light.party {
+          background: linear-gradient(145deg, rgba(168, 85, 247, 0.46) 0%, rgba(236, 72, 153, 0.30) 100%);
+          border-color: rgba(216, 180, 254, 0.56);
+          box-shadow: 0 10px 30px rgba(168, 85, 247, 0.28);
+          justify-content: center;
+        }
+        .tl-head {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          cursor: pointer;
+          min-width: 0;
+        }
+        .tl-icon-wrap {
+          width: 44px;
+          height: 44px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          background: rgba(148, 163, 184, 0.22);
+          color: #cbd5e1;
+        }
+        .tile-light.active .tl-icon-wrap { background: rgba(245, 158, 11, 0.32); color: #fbbf24; }
+        .tile-light.party .tl-icon-wrap { background: rgba(192, 132, 252, 0.32); color: #f0abfc; }
+        .tl-icon-wrap ha-icon { --mdc-icon-size: 24px; }
+        .tl-info { min-width: 0; flex: 1; text-align: left; }
+        .tl-name { font-size: 19px; font-weight: 600; line-height: 1.2; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tl-sub { font-size: 13.5px; color: #cbd5e1; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tile-light.party .tl-sub { color: #f5d0fe; }
+        .tl-dot {
+          width: 13px;
+          height: 13px;
+          border-radius: 50%;
+          flex-shrink: 0;
+          align-self: flex-start;
+          margin-top: 4px;
+          background: rgba(148, 163, 184, 0.22);
+          border: 1px solid rgba(148, 163, 184, 0.38);
+        }
+        .tl-dot.on { background: #2f81f7; border-color: #60a5fa; box-shadow: 0 0 14px 3px rgba(47, 129, 247, 0.85); }
+        .tile-light.party .tl-dot { background: #e879f9; border-color: #f0abfc; box-shadow: 0 0 14px 4px rgba(232, 121, 249, 0.90); }
+        .tl-slider-wrap { width: 100%; display: flex; align-items: center; }
+        .tl-slider {
+          -webkit-appearance: none;
+          appearance: none;
+          width: 100%;
+          height: 30px;
+          border-radius: 999px;
+          outline: none;
+          cursor: pointer;
+          margin: 0;
+          background: linear-gradient(90deg, #f59e0b 0%, #f59e0b var(--pct, 0%), rgba(148, 163, 184, 0.22) var(--pct, 0%), rgba(148, 163, 184, 0.22) 100%);
+        }
+        .tile-light.active .tl-slider {
+          background: linear-gradient(90deg, #ff9800 0%, #ff9800 var(--pct, 0%), rgba(180, 83, 9, 0.35) var(--pct, 0%), rgba(180, 83, 9, 0.35) 100%);
+        }
+        .tl-slider::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          appearance: none;
+          width: 14px;
+          height: 30px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.92);
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+          border: none;
+        }
         .tile-card-wrap { width: 100%; height: auto; display: flex; flex-direction: column; justify-content: center; }
         .tile-card-wrap.stretch { height: 100%; }
+        .tile-card-wrap.stretch > * { height: 100%; }
         .tile-card-wrap.glass {
           border-radius: 16px;
           background: rgba(15, 23, 42, 0.42);
@@ -567,7 +684,8 @@ class WeatherSceneryCard extends HTMLElement {
     gridEl.innerHTML = '';
 
     const tiles = this._config.tiles || [];
-    const bp = this._breakpoint || 'panel';
+    const bp = this._resolveBreakpoint(this._stageWidth || 480);
+    this._breakpoint = bp;
     const layout = this._config.grid[bp] || this._config.grid.panel;
     const cols = Math.max(1, layout.cols || 3);
     const rows = Math.max(1, layout.rows || 3);
@@ -646,13 +764,91 @@ class WeatherSceneryCard extends HTMLElement {
       if (tType === 'weather_hud') {
         const hudSizeClass =
           rowSpan >= 2 && colSpan >= 3 ? 'hud-hero' : rowSpan >= 2 ? 'hud-medium' : 'hud-compact';
-        slot.innerHTML = `<div class="tile-hud ${hudSizeClass}"><div class="t-temp">--°</div><div class="t-cond"></div><div class="t-frost" style="display:none"></div></div>`;
+        slot.innerHTML = `
+          <div class="tile-hud ${hudSizeClass}">
+            <div class="t-time" style="display:none"></div>
+            <div class="t-temp">--°</div>
+            <div class="t-cond"></div>
+            <div class="t-meta" style="display:none"></div>
+            <div class="t-pills" style="display:none"></div>
+            <div class="t-frost" style="display:none"></div>
+          </div>
+        `;
         const hudEl = slot.querySelector('.tile-hud');
         if (hudEl && alignMap[tile.align]) {
           hudEl.style.alignItems = alignMap[tile.align];
           hudEl.style.textAlign = tile.align;
+          const pillsEl = hudEl.querySelector('.t-pills');
+          if (pillsEl) pillsEl.style.justifyContent = alignMap[tile.align];
         }
         slot.addEventListener('click', () => this._runTileAction(tile.tap_action || { action: 'toggle_fade' }, tile));
+      } else if (tType === 'light_slider') {
+        const icon = escapeHtml(tile.icon || 'mdi:ceiling-light');
+        const name = escapeHtml(tile.name || 'Light');
+        slot.innerHTML = `
+          <div class="tile-light">
+            <div class="tl-head">
+              <div class="tl-icon-wrap"><ha-icon icon="${icon}"></ha-icon></div>
+              <div class="tl-info">
+                <div class="tl-name">${name}</div>
+                <div class="tl-sub">Off</div>
+              </div>
+              <div class="tl-dot" style="display:${tile.indicator_entity || tile.party_entity ? 'block' : 'none'}"></div>
+            </div>
+            <div class="tl-slider-wrap">
+              <input class="tl-slider" type="range" min="0" max="100" value="0" />
+            </div>
+          </div>
+        `;
+        const head = slot.querySelector('.tl-head');
+        const slider = slot.querySelector('.tl-slider');
+        let holdTimer = null;
+        let held = false;
+        head.addEventListener('pointerdown', () => {
+          held = false;
+          if (!tile.hold_action && !tile.entity) return;
+          holdTimer = window.setTimeout(() => {
+            held = true;
+            this._runTileAction(tile.hold_action || { action: 'more-info' }, tile);
+          }, 520);
+        });
+        head.addEventListener('pointerup', () => { if (holdTimer) window.clearTimeout(holdTimer); });
+        head.addEventListener('pointerleave', () => { if (holdTimer) window.clearTimeout(holdTimer); });
+        head.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (held) return;
+          const isParty = Boolean(tile.party_entity && this._hass?.states[tile.party_entity]?.state === 'on');
+          if (isParty && tile.party_off_entity && this._hass) {
+            this._hass.callService('homeassistant', 'turn_off', { entity_id: tile.party_off_entity });
+            return;
+          }
+          this._runTileAction(tile.tap_action || (tile.entity ? { action: 'toggle' } : null), tile);
+        });
+        slider.addEventListener('click', (ev) => ev.stopPropagation());
+        slider.addEventListener('pointerdown', (ev) => {
+          ev.stopPropagation();
+          rec.dragging = true;
+        });
+        slider.addEventListener('input', (ev) => {
+          ev.stopPropagation();
+          const pct = clamp(Number(ev.target.value), 0, 100);
+          ev.target.style.setProperty('--pct', `${pct}%`);
+          const sub = slot.querySelector('.tl-sub');
+          if (sub) sub.textContent = pct > 0 ? `${pct}%` : 'Off';
+        });
+        const commitSlider = (ev) => {
+          ev.stopPropagation();
+          rec.dragging = false;
+          if (!this._hass || !tile.entity) return;
+          const pct = clamp(Number(ev.target.value), 0, 100);
+          if (pct <= 0) {
+            this._hass.callService('light', 'turn_off', { entity_id: tile.entity });
+          } else {
+            this._hass.callService('light', 'turn_on', { entity_id: tile.entity, brightness_pct: pct });
+          }
+        };
+        slider.addEventListener('change', commitSlider);
+        slider.addEventListener('pointerup', () => { rec.dragging = false; });
       } else if (tType === 'clock') {
         slot.innerHTML = `<div class="tile-clock"><div class="c-time"></div><div class="c-date"></div></div>`;
         const clkEl = slot.querySelector('.tile-clock');
@@ -804,11 +1000,15 @@ class WeatherSceneryCard extends HTMLElement {
     return { tier, label, rate };
   }
 
-  _formatHudCondition(cond, showDate = true, now = new Date()) {
-    const condLabel = this._getPrecipInfo(cond).label;
-    if (!showDate) return condLabel;
-    const dateStr = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-    return `${condLabel} · ${dateStr}`;
+  _formatHudCondition(cond, tile = {}, now = new Date()) {
+    const showCond = tile.show_condition !== false;
+    const showDate = tile.show_date !== false;
+    const parts = [];
+    if (showCond) parts.push(this._getPrecipInfo(cond).label);
+    if (showDate) {
+      parts.push(now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }));
+    }
+    return parts.join(' · ');
   }
 
   _updateClockTiles() {
@@ -818,7 +1018,21 @@ class WeatherSceneryCard extends HTMLElement {
     this._tileRecords.forEach((rec) => {
       if (rec.type === 'weather_hud') {
         const cEl = rec.slot.querySelector('.t-cond');
-        if (cEl) cEl.textContent = this._formatHudCondition(this._lastWeatherCond, rec.tile.show_date !== false, now);
+        const timeEl = rec.slot.querySelector('.t-time');
+        if (cEl) {
+          const txt = this._formatHudCondition(this._lastWeatherCond, rec.tile, now);
+          cEl.style.display = txt ? 'block' : 'none';
+          cEl.textContent = txt;
+        }
+        if (timeEl) {
+          if (rec.tile.show_time) {
+            const h24 = rec.tile.format !== '12h';
+            timeEl.style.display = 'block';
+            timeEl.textContent = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: !h24 });
+          } else {
+            timeEl.style.display = 'none';
+          }
+        }
         return;
       }
       if (rec.type !== 'clock') return;
@@ -836,7 +1050,8 @@ class WeatherSceneryCard extends HTMLElement {
     const fadeEntity = this._config.grid?.fade_entity;
     const controlsVisible = !fadeEntity || this._hass.states[fadeEntity]?.state === 'on';
     const weather = this._hass.states[this._config.weather_entity];
-    const temp = Number(weather?.attributes?.temperature ?? 12);
+    const attrs = weather?.attributes || {};
+    const temp = Number(attrs.temperature ?? 12);
     const cond = String(weather?.state || 'sunny');
     this._lastWeatherCond = cond;
     const now = new Date();
@@ -848,12 +1063,120 @@ class WeatherSceneryCard extends HTMLElement {
       if (rec.type === 'weather_hud') {
         const tEl = rec.slot.querySelector('.t-temp');
         const cEl = rec.slot.querySelector('.t-cond');
+        const timeEl = rec.slot.querySelector('.t-time');
+        const mEl = rec.slot.querySelector('.t-meta');
+        const pillsEl = rec.slot.querySelector('.t-pills');
         const fEl = rec.slot.querySelector('.t-frost');
-        if (tEl) tEl.textContent = `${Math.round(temp)}°`;
-        if (cEl) cEl.textContent = this._formatHudCondition(cond, rec.tile.show_date !== false, now);
+
+        if (timeEl) {
+          if (rec.tile.show_time) {
+            const h24 = rec.tile.format !== '12h';
+            timeEl.style.display = 'block';
+            timeEl.textContent = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: !h24 });
+          } else {
+            timeEl.style.display = 'none';
+          }
+        }
+        if (tEl) {
+          tEl.style.display = rec.tile.show_temp !== false ? 'block' : 'none';
+          tEl.textContent = `${Math.round(temp)}°`;
+        }
+        if (cEl) {
+          const txt = this._formatHudCondition(cond, rec.tile, now);
+          cEl.style.display = txt ? 'block' : 'none';
+          cEl.textContent = txt;
+        }
+        if (mEl) {
+          const metaParts = [];
+          if (rec.tile.show_feels_like) {
+            const feelsRaw = rec.tile.feels_like_entity
+              ? this._hass.states[rec.tile.feels_like_entity]?.state
+              : attrs.apparent_temperature ?? attrs.feels_like;
+            if (feelsRaw != null && !Number.isNaN(Number(feelsRaw))) {
+              metaParts.push(`Feels ${Math.round(Number(feelsRaw))}°`);
+            }
+          }
+          if (rec.tile.show_humidity && attrs.humidity != null) {
+            metaParts.push(`${Math.round(Number(attrs.humidity))}%`);
+          }
+          if (rec.tile.show_wind && attrs.wind_speed != null) {
+            const unit = attrs.wind_speed_unit || 'km/h';
+            metaParts.push(`${Math.round(Number(attrs.wind_speed))} ${unit}`);
+          }
+          mEl.style.display = metaParts.length ? 'block' : 'none';
+          mEl.textContent = metaParts.join(' · ');
+        }
+        if (pillsEl) {
+          const extras = Array.isArray(rec.tile.extra_entities) ? rec.tile.extra_entities.slice(0, 3) : [];
+          if (extras.length) {
+            pillsEl.style.display = 'flex';
+            pillsEl.innerHTML = extras.map((ex) => {
+              const eId = typeof ex === 'string' ? ex : ex?.entity;
+              const st = eId ? this._hass.states[eId] : null;
+              if (!st) return '';
+              const unit = st.attributes?.unit_of_measurement || '';
+              const lbl = (typeof ex === 'object' && ex.label) ? `${escapeHtml(ex.label)} ` : '';
+              const iconHtml = (typeof ex === 'object' && ex.icon) ? `<ha-icon icon="${escapeHtml(ex.icon)}"></ha-icon>` : '';
+              return `<span class="t-pill">${iconHtml}${lbl}${escapeHtml(st.state)}${unit ? ` ${escapeHtml(unit)}` : ''}</span>`;
+            }).join('');
+          } else {
+            pillsEl.style.display = 'none';
+          }
+        }
         if (fEl) {
-          fEl.style.display = temp <= 1 ? 'inline-flex' : 'none';
-          if (temp <= 1) fEl.textContent = `❄ Frost · ${Math.round(temp)}°`;
+          const showFrost = rec.tile.show_frost_pill !== false && temp <= 1;
+          fEl.style.display = showFrost ? 'inline-flex' : 'none';
+          if (showFrost) fEl.textContent = `❄ Frost · ${Math.round(temp)}°`;
+        }
+        return;
+      }
+
+      if (rec.type === 'light_slider') {
+        const card = rec.slot.querySelector('.tile-light');
+        const iconEl = rec.slot.querySelector('.tl-icon-wrap ha-icon');
+        const nameEl = rec.slot.querySelector('.tl-name');
+        const subEl = rec.slot.querySelector('.tl-sub');
+        const dotEl = rec.slot.querySelector('.tl-dot');
+        const sliderWrap = rec.slot.querySelector('.tl-slider-wrap');
+        const slider = rec.slot.querySelector('.tl-slider');
+        if (!card) return;
+
+        const isParty = Boolean(rec.tile.party_entity && this._hass.states[rec.tile.party_entity]?.state === 'on');
+        card.classList.toggle('party', isParty);
+        if (isParty) {
+          card.classList.remove('active');
+          if (iconEl) iconEl.setAttribute('icon', 'mdi:party-popper');
+          if (nameEl) nameEl.textContent = 'Party Mode';
+          const mediaTitle = rec.tile.media_entity ? this._hass.states[rec.tile.media_entity]?.attributes?.media_title : '';
+          if (subEl) subEl.textContent = `${mediaTitle || 'Music Sync Active'} · Tap to stop`;
+          if (sliderWrap) sliderWrap.style.display = 'none';
+          if (dotEl) dotEl.style.display = 'block';
+          return;
+        }
+
+        if (sliderWrap) sliderWrap.style.display = 'flex';
+        const stObj = rec.tile.entity ? this._hass.states[rec.tile.entity] : null;
+        const isOn = stObj?.state === 'on';
+        const pct = isOn
+          ? (stObj?.attributes?.brightness != null ? Math.round((Number(stObj.attributes.brightness) / 255) * 100) : 100)
+          : 0;
+        card.classList.toggle('active', isOn);
+        if (iconEl) iconEl.setAttribute('icon', rec.tile.icon || 'mdi:ceiling-light');
+        if (nameEl) nameEl.textContent = rec.tile.name || stObj?.attributes?.friendly_name || 'Light';
+        if (!rec.dragging) {
+          if (subEl) subEl.textContent = isOn ? `${pct}%` : 'Off';
+          if (slider) {
+            slider.value = String(pct);
+            slider.style.setProperty('--pct', `${pct}%`);
+          }
+        }
+        if (dotEl) {
+          if (rec.tile.indicator_entity) {
+            dotEl.style.display = 'block';
+            dotEl.classList.toggle('on', this._hass.states[rec.tile.indicator_entity]?.state === 'on');
+          } else {
+            dotEl.style.display = 'none';
+          }
         }
         return;
       }
@@ -1427,8 +1750,8 @@ class WeatherSceneryCard extends HTMLElement {
     nearEl.style.animationDuration = '';
     if (['rainy', 'pouring', 'lightning', 'lightning-rainy'].includes(cond)) {
       const rainTiers = {
-        drizzle: { farSvg: '', nearSvg: 'effects/rain_drizzle.svg', farOp: '0', nearOp: '0.82', farDur: '2.4s', nearDur: '2.1s' },
-        light: { farSvg: 'effects/rain_drizzle.svg', nearSvg: 'effects/rain_light.svg', farOp: '0.45', nearOp: '0.78', farDur: '2.1s', nearDur: '1.45s' },
+        drizzle: { farSvg: '', nearSvg: 'effects/rain_drizzle.svg', farOp: '0', nearOp: '0.72', farDur: '2.6s', nearDur: '2.3s' },
+        light: { farSvg: 'effects/rain_drizzle.svg', nearSvg: 'effects/rain_light.svg', farOp: '0.22', nearOp: '0.62', farDur: '2.3s', nearDur: '1.85s' },
         moderate: { farSvg: 'effects/rain_far.svg', nearSvg: 'effects/rain_near.svg', farOp: '0.56', nearOp: '0.78', farDur: '1.08s', nearDur: '0.78s' },
         heavy: { farSvg: 'effects/rain_near.svg', nearSvg: 'effects/rain_heavy.svg', farOp: '0.72', nearOp: '0.98', farDur: '0.68s', nearDur: '0.45s' },
       };
