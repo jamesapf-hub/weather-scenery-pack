@@ -1,4 +1,4 @@
-# 480x480 Square Wall Panel (3x3 Responsive Grid + Rare Easter Eggs)
+# 480x480 Square Wall Panel (Uniform Editable 3x3 Grid + Rare Easter Eggs)
 kiosk_mode:
   hide_header: true
   hide_sidebar: true
@@ -29,28 +29,50 @@ views:
           desktop: { cols: 6, rows: 4 }
           gap: 10px
           padding: 16px
+          # show_guides: true     # Turn on temporarily to see 1,1..3,3 grid squares
           fade_entity: input_boolean.panel_show_controls
           tap_sky_toggles_fade: true
         tiles:
+          # Top 2x3: Temperature + Condition + Date centered cleanly over sky/trees
           - col: 1
             row: 1
             col_span: 3
+            row_span: 2
             type: weather_hud
+            show_date: true
             fade: false
+
+          # Bottom 1x3: Full-width light control (or split into 3 x 1x1 buttons)
           - col: 1
-            row: -1
+            row: 3
+            col_span: 3
+            row_span: 1
             entity: light.living_room
-            name: Lounge
-            icon: mdi:sofa
-          - col: 2
-            row: -1
-            entity: light.kitchen
-            name: Kitchen
+            name: Lounge Light
             icon: mdi:ceiling-light
-          - col: 3
-            row: -1
-            entity: switch.porch_light
-            name: Porch
-            icon: mdi:outdoor-lamp
             hold_action:
               action: more-info
+
+          # --- Alternate Editable Layout Example (2x2 Weather Top-Left + 2x1 Button Top-Right + 1x3 Bottom) ---
+          # - col: 1
+          #   row: 1
+          #   col_span: 2
+          #   row_span: 2
+          #   type: weather_hud
+          #   show_date: true
+          #   align: left
+          #   fade: false
+          # - col: 3
+          #   row: 1
+          #   col_span: 1
+          #   row_span: 2
+          #   entity: light.hallway
+          #   name: Hallway
+          #   icon: mdi:ceiling-light
+          # - col: 1
+          #   row: 3
+          #   col_span: 3
+          #   row_span: 1
+          #   entity: light.living_room
+          #   name: Lounge Light
+          #   icon: mdi:sofa

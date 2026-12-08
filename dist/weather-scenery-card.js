@@ -132,6 +132,7 @@ class WeatherSceneryCard extends HTMLElement {
     this._stageWidth = 480;
     this._breakpoint = 'panel';
     this._tileRecords = [];
+    this._lastWeatherCond = 'sunny';
     this._clockTimer = null;
     this._resizeObserver = null;
   }
@@ -193,9 +194,12 @@ class WeatherSceneryCard extends HTMLElement {
         desktop: { cols: Number(gridCfg.desktop?.cols || 6), rows: Number(gridCfg.desktop?.rows || 4) },
         gap: gridCfg.gap || '10px',
         padding: gridCfg.padding || '14px',
+        row_template: gridCfg.row_template || '',
+        show_guides: Boolean(gridCfg.show_guides),
         fade_entity: gridCfg.fade_entity || '',
         tap_sky_toggles_fade: gridCfg.tap_sky_toggles_fade !== false,
       },
+      border_radius: config.border_radius ?? (aspect === 'fill' ? '0px' : '14px'),
       tiles: Array.isArray(config.tiles) ? config.tiles : [],
     };
     this._root = null;
@@ -294,18 +298,19 @@ class WeatherSceneryCard extends HTMLElement {
         : aspect === '9:16'
           ? 'aspect-ratio: 9 / 16;'
           : aspect === 'fill'
-            ? 'height: 100%; min-height: 240px;'
+            ? 'height: 100vh; min-height: 100%;'
             : 'aspect-ratio: 1 / 1;';
+    const radiusCss = this._config.border_radius || '14px';
 
     this.shadowRoot.innerHTML = `
       <style>
-        :host { display: block; width: 100%; }
+        :host { display: block; width: 100%; height: ${aspect === 'fill' ? '100%' : 'auto'}; }
         .stage {
           position: relative;
           width: 100%;
           ${ratioCss}
           overflow: hidden;
-          border-radius: 14px;
+          border-radius: ${radiusCss};
           background: #070d18;
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
           user-select: none;
@@ -361,6 +366,25 @@ class WeatherSceneryCard extends HTMLElement {
         .frost-pill { align-self: center; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #e0f2fe; background: rgba(186,230,253,0.16); border: 1px solid rgba(186,230,253,0.36); }
 
         /* Responsive Dynamic Grid Overlay */
+        .grid-guides {
+          position: absolute;
+          inset: 0;
+          z-index: 9;
+          display: grid;
+          box-sizing: border-box;
+          pointer-events: none;
+        }
+        .grid-guide-cell {
+          border: 1px dashed rgba(255,255,255,0.28);
+          border-radius: 12px;
+          display: flex;
+          align-items: flex-start;
+          justify-content: flex-end;
+          padding: 6px 8px;
+          font-size: 10px;
+          font-weight: 600;
+          color: rgba(255,255,255,0.45);
+        }
         .grid-overlay {
           position: absolute;
           inset: 0;
@@ -388,7 +412,7 @@ class WeatherSceneryCard extends HTMLElement {
           height: 100%;
           border: 1px solid rgba(255,255,255,0.18);
           border-radius: 16px;
-          background: rgba(15, 23, 42, 0.42);
+          background: rgba(15, 23, 42, 0.44);
           backdrop-filter: blur(12px);
           -webkit-backdrop-filter: blur(12px);
           color: #f8fafc;
@@ -396,7 +420,7 @@ class WeatherSceneryCard extends HTMLElement {
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          gap: 5px;
+          gap: 3px;
           padding: 8px 6px;
           cursor: pointer;
           box-sizing: border-box;
@@ -410,12 +434,13 @@ class WeatherSceneryCard extends HTMLElement {
           border-color: rgba(253, 224, 71, 0.55);
           box-shadow: 0 6px 22px rgba(251, 191, 36, 0.22);
         }
-        .tile-btn ha-icon { --mdc-icon-size: 24px; color: inherit; }
+        .tile-btn ha-icon { --mdc-icon-size: 22px; color: inherit; flex-shrink: 0; }
         .tile-btn.active ha-icon { color: #fde047; }
-        .tile-label { font-size: 12px; font-weight: 600; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .tile-sub { font-size: 10.5px; opacity: 0.76; line-height: 1; }
+        .tile-label { font-size: 12px; font-weight: 600; line-height: 1.2; flex-shrink: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tile-sub { font-size: 10.5px; opacity: 0.78; line-height: 1.1; flex-shrink: 0; }
         .tile-hud {
           width: 100%;
+          padding: 0 6px;
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -424,9 +449,14 @@ class WeatherSceneryCard extends HTMLElement {
           text-align: center;
           text-shadow: 0 2px 14px rgba(2,6,23,0.78), 0 1px 3px rgba(2,6,23,0.65);
           cursor: pointer;
+          box-sizing: border-box;
         }
-        .tile-hud .t-temp { font-size: clamp(32px, 8vw, 48px); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
-        .tile-hud .t-cond { margin-top: 5px; font-size: 12.5px; font-weight: 600; opacity: 0.94; }
+        .tile-hud.hud-hero .t-temp { font-size: clamp(68px, 19vw, 96px); font-weight: 200; line-height: 1; letter-spacing: -0.03em; }
+        .tile-hud.hud-hero .t-cond { margin-top: 8px; font-size: clamp(16px, 4.2vw, 21px); font-weight: 400; opacity: 0.94; }
+        .tile-hud.hud-medium .t-temp { font-size: clamp(46px, 13vw, 68px); font-weight: 200; line-height: 1; letter-spacing: -0.02em; }
+        .tile-hud.hud-medium .t-cond { margin-top: 6px; font-size: clamp(13px, 3.2vw, 16px); font-weight: 500; opacity: 0.94; }
+        .tile-hud.hud-compact .t-temp { font-size: clamp(32px, 8vw, 44px); font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
+        .tile-hud.hud-compact .t-cond { margin-top: 4px; font-size: 12.5px; font-weight: 600; opacity: 0.94; }
         .tile-hud .t-frost { margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 700; color: #e0f2fe; background: rgba(186,230,253,0.16); border: 1px solid rgba(186,230,253,0.36); }
         .tile-clock {
           width: 100%;
@@ -439,7 +469,8 @@ class WeatherSceneryCard extends HTMLElement {
         }
         .tile-clock .c-time { font-size: clamp(24px, 5.5vw, 38px); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
         .tile-clock .c-date { margin-top: 4px; font-size: 12px; font-weight: 600; opacity: 0.88; }
-        .tile-card-wrap { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; }
+        .tile-card-wrap { width: 100%; height: auto; display: flex; flex-direction: column; justify-content: center; }
+        .tile-card-wrap.stretch { height: 100%; }
         .tile-card-wrap.glass {
           border-radius: 16px;
           background: rgba(15, 23, 42, 0.42);
@@ -511,6 +542,7 @@ class WeatherSceneryCard extends HTMLElement {
           </div>
           <div class="frost-pill" style="display:none"></div>
         </div>
+        <div class="grid-guides" style="display:none"></div>
         <div class="grid-overlay" style="display:none"></div>
       </div>
     `;
@@ -527,25 +559,62 @@ class WeatherSceneryCard extends HTMLElement {
   _buildGrid() {
     if (!this._root) return;
     const gridEl = this._root.querySelector('.grid-overlay');
+    const guidesEl = this._root.querySelector('.grid-guides');
     if (!gridEl) return;
     this._tileRecords = [];
     gridEl.innerHTML = '';
 
     const tiles = this._config.tiles || [];
+    const bp = this._breakpoint || 'panel';
+    const layout = this._config.grid[bp] || this._config.grid.panel;
+    const cols = Math.max(1, layout.cols || 3);
+    const rows = Math.max(1, layout.rows || 3);
+    const colTemplate = `repeat(${cols}, minmax(0, 1fr))`;
+    const rowTemplate = this._config.grid.row_template || `repeat(${rows}, minmax(0, 1fr))`;
+
+    if (guidesEl) {
+      guidesEl.innerHTML = '';
+      if (this._config.grid.show_guides) {
+        guidesEl.style.display = 'grid';
+        guidesEl.style.gap = this._config.grid.gap;
+        guidesEl.style.padding = this._config.grid.padding;
+        guidesEl.style.gridTemplateColumns = colTemplate;
+        guidesEl.style.gridTemplateRows = rowTemplate;
+        for (let r = 1; r <= rows; r += 1) {
+          for (let c = 1; c <= cols; c += 1) {
+            const cell = document.createElement('div');
+            cell.className = 'grid-guide-cell';
+            cell.textContent = `${c},${r}`;
+            guidesEl.appendChild(cell);
+          }
+        }
+      } else {
+        guidesEl.style.display = 'none';
+      }
+    }
+
     if (!tiles.length) {
       gridEl.style.display = 'none';
       return;
     }
 
-    const bp = this._breakpoint || 'panel';
-    const layout = this._config.grid[bp] || this._config.grid.panel;
-    const cols = Math.max(1, layout.cols || 3);
-    const rows = Math.max(1, layout.rows || 3);
     gridEl.style.display = 'grid';
     gridEl.style.gap = this._config.grid.gap;
     gridEl.style.padding = this._config.grid.padding;
-    gridEl.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-    gridEl.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+    gridEl.style.gridTemplateColumns = colTemplate;
+    gridEl.style.gridTemplateRows = rowTemplate;
+
+    const valignMap = {
+      top: 'flex-start',
+      center: 'center',
+      bottom: 'flex-end',
+      stretch: 'stretch',
+    };
+    const alignMap = {
+      left: 'flex-start',
+      center: 'center',
+      right: 'flex-end',
+    };
 
     tiles.forEach((tile) => {
       if (Array.isArray(tile.only) && !tile.only.includes(bp)) return;
@@ -561,16 +630,37 @@ class WeatherSceneryCard extends HTMLElement {
       slot.style.gridRow = `${row} / span ${rowSpan}`;
 
       const tType = tile.type || 'button';
+      const defaultValign =
+        tType === 'weather_hud' || tType === 'clock'
+          ? 'center'
+          : tType === 'card'
+            ? (row + rowSpan - 1 >= rows || Number(tile.row) < 0 ? 'bottom' : 'center')
+            : 'stretch';
+      const valign = tile.valign || defaultValign;
+      if (valignMap[valign]) slot.style.alignItems = valignMap[valign];
+
       const rec = { tile, slot, type: tType, cardEl: null };
 
       if (tType === 'weather_hud') {
-        slot.innerHTML = `<div class="tile-hud"><div class="t-temp">--°</div><div class="t-cond"></div><div class="t-frost" style="display:none"></div></div>`;
+        const hudSizeClass =
+          rowSpan >= 2 && colSpan >= 3 ? 'hud-hero' : rowSpan >= 2 ? 'hud-medium' : 'hud-compact';
+        slot.innerHTML = `<div class="tile-hud ${hudSizeClass}"><div class="t-temp">--°</div><div class="t-cond"></div><div class="t-frost" style="display:none"></div></div>`;
+        const hudEl = slot.querySelector('.tile-hud');
+        if (hudEl && alignMap[tile.align]) {
+          hudEl.style.alignItems = alignMap[tile.align];
+          hudEl.style.textAlign = tile.align;
+        }
         slot.addEventListener('click', () => this._runTileAction(tile.tap_action || { action: 'toggle_fade' }, tile));
       } else if (tType === 'clock') {
         slot.innerHTML = `<div class="tile-clock"><div class="c-time"></div><div class="c-date"></div></div>`;
+        const clkEl = slot.querySelector('.tile-clock');
+        if (clkEl && alignMap[tile.align]) {
+          clkEl.style.alignItems = alignMap[tile.align];
+          clkEl.style.textAlign = tile.align;
+        }
       } else if (tType === 'card' && tile.card) {
         const wrap = document.createElement('div');
-        wrap.className = `tile-card-wrap${tile.glass ? ' glass' : ''}`;
+        wrap.className = `tile-card-wrap${valign === 'stretch' ? ' stretch' : ''}${tile.glass ? ' glass' : ''}`;
         slot.appendChild(wrap);
         if (window.loadCardHelpers) {
           window.loadCardHelpers().then((helpers) => {
@@ -659,11 +749,23 @@ class WeatherSceneryCard extends HTMLElement {
     }
   }
 
+  _formatHudCondition(cond, showDate = true, now = new Date()) {
+    const condLabel = getWeatherLabel(cond);
+    if (!showDate) return condLabel;
+    const dateStr = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    return `${condLabel} · ${dateStr}`;
+  }
+
   _updateClockTiles() {
     if (!this._tileRecords.length) return;
     const now = new Date();
     const dateStr = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
     this._tileRecords.forEach((rec) => {
+      if (rec.type === 'weather_hud') {
+        const cEl = rec.slot.querySelector('.t-cond');
+        if (cEl) cEl.textContent = this._formatHudCondition(this._lastWeatherCond, rec.tile.show_date !== false, now);
+        return;
+      }
       if (rec.type !== 'clock') return;
       const h24 = rec.tile.format !== '12h';
       const timeStr = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: !h24 });
@@ -681,6 +783,8 @@ class WeatherSceneryCard extends HTMLElement {
     const weather = this._hass.states[this._config.weather_entity];
     const temp = Number(weather?.attributes?.temperature ?? 12);
     const cond = String(weather?.state || 'sunny');
+    this._lastWeatherCond = cond;
+    const now = new Date();
 
     this._tileRecords.forEach((rec) => {
       const shouldFade = rec.tile.fade !== false && !controlsVisible;
@@ -691,7 +795,7 @@ class WeatherSceneryCard extends HTMLElement {
         const cEl = rec.slot.querySelector('.t-cond');
         const fEl = rec.slot.querySelector('.t-frost');
         if (tEl) tEl.textContent = `${Math.round(temp)}°`;
-        if (cEl) cEl.textContent = getWeatherLabel(cond);
+        if (cEl) cEl.textContent = this._formatHudCondition(cond, rec.tile.show_date !== false, now);
         if (fEl) {
           fEl.style.display = temp <= 1 ? 'inline-flex' : 'none';
           if (temp <= 1) fEl.textContent = `❄ Frost · ${Math.round(temp)}°`;

@@ -46,10 +46,11 @@ Other apps can consume assets directly via `manifest.json` or raw URLs:
 - **Calendar & Smart Home:** Santa + glowing Rudolph (`santa`, Dec 24–25), Halloween witch & bats (`witch`, Oct 28–31), Perseids (Aug 12–13) & Geminids (Dec 13–14) meteor shower boost, custom `birthdays` (`MM-DD` balloons + fireworks), and `party_entity` aurora shimmer.
 - **Instant Preview:** Test any egg anytime via `easter_eggs.preview_egg`, `easter_eggs.preview_entity`, URL `?easter_egg=ufo`, or `card.triggerEasterEgg('wolf')`.
 
-### 2. Dynamic Responsive Grid Overlay (`grid` + `tiles`)
-Overlay controls cleanly on top of the live scenery without custom `card-mod` CSS:
-- **Container-Responsive Breakpoints:** Automatically scales `3×3` on square `480×480` wall panels (`<= 540px`) → `5×3` on tablets → `6×4` on desktop (`> 920px`), with negative row/col anchoring (`row: -1` pins to the bottom row) and `only: [tablet, desktop]` per-tile visibility.
-- **5 Tile Types:** Frosted glass `button`, `weather_hud`, `clock`, `sensor`, or any standard/custom HA card via `type: card` (`loadCardHelpers()`).
+### 2. Uniform Editable Grid Overlay (`grid` + `tiles`)
+All weather, Easter eggs, sky, and trees render as the background while foreground tiles snap onto equal editable grid squares (`1,1` top-left):
+- **Container-Responsive Breakpoints:** `3×3` equal squares on square `480×480` wall panels (`<= 540px`) → `5×3` on tablets → `6×4` on desktop (`> 920px`), with `show_guides: true` to preview cell coordinates while editing.
+- **Span-Flexible Presets:** Default `2×3` (`weather_hud` with temp, weather wording, and date) + `1×3` bottom control, or edit coordinates to `2×2` top-left HUD + `2×1` top-right button + `1×3` bottom bar. Supports per-tile `align` (`left`/`center`/`right`), `valign` (`top`/`center`/`bottom`/`stretch`), negative anchoring (`row: -1`), and `only: [tablet, desktop]`.
+- **5 Tile Types:** Frosted glass `button`, span-aware `weather_hud` (`show_date`), `clock`, `sensor`, or any standard/custom HA card via `type: card` (`loadCardHelpers()`).
 - **Proximity Fade:** Set `grid.fade_entity` (and `tap_sky_toggles_fade: true`) so tiles fade out cleanly when idle and reappear on tap or proximity wake.
 
 See [`examples/homeassistant/`](examples/homeassistant/README.md), [`grid_panel_3x3.yaml`](examples/homeassistant/grid_panel_3x3.yaml), and [`grid_tablet_6x4.yaml`](examples/homeassistant/grid_tablet_6x4.yaml) for drop-in Home Assistant configurations.
