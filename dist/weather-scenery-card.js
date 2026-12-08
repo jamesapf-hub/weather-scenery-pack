@@ -165,6 +165,9 @@ class WeatherSceneryCard extends HTMLElement {
     };
     this._clockTimer = null;
     this._resizeObserver = null;
+    this._pinnedDefaultPanel = false;
+    this._localFaded = false;
+    this._offlineWarmScheduled = false;
   }
 
   static getConfigElement() {
@@ -184,7 +187,7 @@ class WeatherSceneryCard extends HTMLElement {
         set(l) { el._pendingLovelace = l; },
         get() { return el._pendingLovelace; },
       });
-      const url = new URL('./weather-scenery-card-editor.js?v=2.5.2', import.meta.url);
+      const url = new URL('./weather-scenery-card-editor.js?v=2.6.1', import.meta.url);
       import(url.href).catch((err) => console.error('weather-scenery-card-editor load failed', err));
     }
     return el;
@@ -257,9 +260,10 @@ class WeatherSceneryCard extends HTMLElement {
         lock_breakpoint: ['panel', 'tablet', 'desktop'].includes(gridCfg.lock_breakpoint) ? gridCfg.lock_breakpoint : '',
         show_guides: Boolean(gridCfg.show_guides),
         fade_entity: gridCfg.fade_entity || '',
-        tap_sky_toggles_fade: gridCfg.tap_sky_toggles_fade !== false,
+        tap_sky_toggles_fade: Boolean(gridCfg.tap_sky_toggles_fade),
       },
       border_radius: config.border_radius ?? (aspect === 'fill' ? '0px' : '14px'),
+      panel_setup: config.panel_setup || {},
       tiles: Array.isArray(config.tiles) ? config.tiles : [],
     };
     this._root = null;
@@ -271,11 +275,31 @@ class WeatherSceneryCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    this._maybeAutoPinDefaultPanel(hass);
     this._tileRecords.forEach((rec) => {
       if (rec.cardEl) rec.cardEl.hass = hass;
     });
     this._updateGridStates();
     this._render();
+  }
+
+  _maybeAutoPinDefaultPanel(hass) {
+    if (this._pinnedDefaultPanel) return;
+    const ps = this._config?.panel_setup;
+    if (!ps || ps.auto_pin_default_panel === false || !ps.user_id) return;
+    if (!hass?.user || hass.user.is_admin) return;
+    if (hass.user.id !== ps.user_id) return;
+    const targetPanel = hass.panelUrl;
+    if (!targetPanel || hass.userData?.default_panel === targetPanel) {
+      this._pinnedDefaultPanel = true;
+      return;
+    }
+    this._pinnedDefaultPanel = true;
+    hass.callWS({
+      type: 'frontend/set_user_data',
+      key: 'core',
+      value: { ...(hass.userData || {}), default_panel: targetPanel },
+    }).catch((err) => console.warn('weather-scenery-card auto-pin default_panel failed', err));
   }
 
   connectedCallback() {
@@ -284,7 +308,44 @@ class WeatherSceneryCard extends HTMLElement {
     this._buildGrid();
     this._render();
     this._checkUrlEgg();
+    this._scheduleOfflineWarmCache();
     window.addEventListener('wsp-preview', this._onPreviewEvent);
+  }
+
+  _scheduleOfflineWarmCache() {
+    if (this._offlineWarmScheduled) return;
+    if (this._config?.panel_setup?.offline_cache === false) return;
+    if (typeof window === 'undefined' || !('caches' in window)) return;
+    this._offlineWarmScheduled = true;
+    const base = this._config?.asset_base || '/local/weather_scenes';
+    const res = this._config?.resolution === 'hires' ? 'hires' : '480x480';
+    window.setTimeout(async () => {
+      try {
+        const cache = await caches.open('weather-scenery-pack-v2');
+        const keys = await cache.keys();
+        if (keys.length >= 40) return;
+        const mResp = await fetch(`${base}/manifest.json`);
+        if (!mResp.ok) return;
+        const m = await mResp.json();
+        const urls = [
+          `${base}/manifest.json`,
+          `${base}/celestial/sun.svg`,
+          ...(Array.isArray(m.scenes) ? m.scenes.map((s) => `${base}/${s.replace('480x480/', `${res}/`)}`) : []),
+          ...Object.keys(m.trees || {}).map((t) => `${base}/trees/${t}.svg`),
+          ...(Array.isArray(m.effects) ? m.effects.map((e) => `${base}/effects/${e}.svg`) : []),
+        ];
+        for (let i = 0; i < urls.length; i += 6) {
+          await Promise.all(urls.slice(i, i + 6).map(async (u) => {
+            try {
+              const hit = await cache.match(u);
+              if (hit) return;
+              const resp = await fetch(u);
+              if (resp.ok) await cache.put(u, resp);
+            } catch (_) {}
+          }));
+        }
+      } catch (_) {}
+    }, 4000);
   }
 
   disconnectedCallback() {
@@ -754,9 +815,9 @@ class WeatherSceneryCard extends HTMLElement {
     this._root = this.shadowRoot.querySelector('.stage');
     this._root.addEventListener('click', (ev) => {
       if (ev.target.closest('.tile-slot')) return;
-      const fadeEntity = this._config.grid?.fade_entity;
-      if (fadeEntity && this._config.grid?.tap_sky_toggles_fade && this._hass) {
-        this._hass.callService('homeassistant', 'toggle', { entity_id: fadeEntity });
+      if (this._config.grid?.tap_sky_toggles_fade) {
+        this._localFaded = !this._localFaded;
+        this._updateGridStates();
       }
     });
   }
@@ -1060,8 +1121,8 @@ class WeatherSceneryCard extends HTMLElement {
     const act = actionCfg.action || 'toggle';
     if (act === 'none') return;
     if (act === 'toggle_fade') {
-      const fadeEntity = this._config.grid?.fade_entity;
-      if (fadeEntity) this._hass.callService('homeassistant', 'toggle', { entity_id: fadeEntity });
+      this._localFaded = !this._localFaded;
+      this._updateGridStates();
       return;
     }
     if (act === 'easter_egg') {
@@ -1214,7 +1275,8 @@ class WeatherSceneryCard extends HTMLElement {
   _updateGridStates() {
     if (!this._hass || !this._tileRecords.length) return;
     const fadeEntity = this._config.grid?.fade_entity;
-    const controlsVisible = !fadeEntity || this._hass.states[fadeEntity]?.state === 'on';
+    const entityVisible = !fadeEntity || this._hass.states[fadeEntity]?.state === 'on';
+    const controlsVisible = entityVisible && !this._localFaded;
     const weather = this._hass.states[this._config.weather_entity];
     const attrs = weather?.attributes || {};
     const prev = this._getPreviewWeatherState();

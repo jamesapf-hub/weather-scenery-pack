@@ -77,6 +77,8 @@ class WeatherSceneryCardEditor extends HTMLElement {
     this._previewBox = null;
     this._activePreviewPreset = 'live';
     this._pickingCard = false;
+    this._editorTab = 'card';
+    this._panelSetupEl = null;
     this._widenedNodes = [];
   }
 
@@ -135,6 +137,7 @@ class WeatherSceneryCardEditor extends HTMLElement {
     this._lovelace = lovelace;
     const inner = this.shadowRoot?.querySelector('#inner-card-host > *');
     if (inner) inner.lovelace = lovelace;
+    if (this._panelSetupEl) this._panelSetupEl.lovelace = lovelace;
   }
 
   setConfig(config) {
@@ -153,6 +156,10 @@ class WeatherSceneryCardEditor extends HTMLElement {
     if (this._selectedIdx >= this._config.tiles.length) {
       this._selectedIdx = Math.max(0, this._config.tiles.length - 1);
     }
+    if (this._editorTab === 'panel' && this._panelSetupEl && this.shadowRoot?.querySelector('#panel-setup-host')?.contains(this._panelSetupEl)) {
+      this._panelSetupEl.config = this._config;
+      return;
+    }
     this._render();
   }
 
@@ -161,7 +168,8 @@ class WeatherSceneryCardEditor extends HTMLElement {
     this._hass = hass;
     const inner = this.shadowRoot?.querySelector('#inner-card-host > *');
     if (inner) inner.hass = hass;
-    if (first) this._render();
+    if (this._panelSetupEl) this._panelSetupEl.hass = hass;
+    if (first && this._editorTab !== 'panel') this._render();
   }
 
   _emit() {
@@ -436,6 +444,11 @@ class WeatherSceneryCardEditor extends HTMLElement {
       </style>
       ${dlAll}${dlWeather}${dlSensor}${dlLight}${dlClimate}${dlMedia}
       <div class="wrap">
+        <div class="seg" style="border-bottom:1px solid var(--divider-color,rgba(255,255,255,0.12));padding-bottom:8px;">
+          <button type="button" class="ed-tab${this._editorTab === 'card' ? ' active' : ''}" data-edtab="card">Card &amp; Widgets</button>
+          <button type="button" class="ed-tab${this._editorTab === 'panel' ? ' active' : ''}" data-edtab="panel">Panel Setup &amp; Health</button>
+        </div>
+        ${this._editorTab === 'panel' ? '<div id="panel-setup-host"></div>' : `
         <div class="sec">
           <div class="sec-title">
             <span>Screen Size & Widget Grid</span>
@@ -525,6 +538,7 @@ class WeatherSceneryCardEditor extends HTMLElement {
             <div class="field"><label>Controls Fade Entity</label><input list="wsp-all-ent" id="g-fade" value="${esc(grid.fade_entity || '')}" /></div>
           </div>
           <div class="checks">
+            <label class="chk"><input type="checkbox" id="g-tap-fade" ${grid.tap_sky_toggles_fade ? 'checked' : ''} /> Tap sky toggles fade (this device only)</label>
             <label class="chk"><input type="checkbox" id="e-enabled" ${eggs.enabled !== false ? 'checked' : ''} /> Easter Eggs Enabled</label>
           </div>
           <div class="row">
@@ -534,9 +548,13 @@ class WeatherSceneryCardEditor extends HTMLElement {
             <div class="field"><label>Party Mode Entity</label><input list="wsp-all-ent" id="e-party" value="${esc(eggs.party_entity || '')}" /></div>
           </div>
         </details>
+        `}
       </div>
     `;
 
+    if (this._editorTab === 'panel') {
+      this._mountPanelSetup();
+    }
     this._bindEvents();
   }
 
@@ -634,7 +652,7 @@ class WeatherSceneryCardEditor extends HTMLElement {
         const act = cfg.action || '';
         let extra = '';
         if (act === 'navigate') {
-          extra = `<div class="field"><label>${label} Path</label><input class="act-param" data-kind="${kind}" data-p="navigation_path" value="${esc(cfg.navigation_path || '')}" placeholder="/lounge-panel/bedroom" /></div>`;
+          extra = `<div class="field"><label>${label} Path</label><input class="act-param" data-kind="${kind}" data-p="navigation_path" value="${esc(cfg.navigation_path || '')}" placeholder="/wall-panels/bedroom" /></div>`;
         } else if (act === 'call-service') {
           extra = `<div class="field"><label>${label} Service</label><input class="act-param" data-kind="${kind}" data-p="service" value="${esc(cfg.service || '')}" placeholder="light.toggle" /></div>`;
         } else if (act === 'easter_egg') {
@@ -716,6 +734,15 @@ class WeatherSceneryCardEditor extends HTMLElement {
 
   _bindEvents() {
     const r = this.shadowRoot;
+    r.querySelectorAll('.ed-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.edtab || 'card';
+        if (next !== this._editorTab) {
+          this._editorTab = next;
+          this._render();
+        }
+      });
+    });
     r.querySelectorAll('.seg button[data-bp]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this._bp = btn.dataset.bp;
@@ -1049,6 +1076,7 @@ class WeatherSceneryCardEditor extends HTMLElement {
     bindTop('c-aspect', 'aspect_ratio');
     bindTop('c-hemi', 'hemisphere');
     bindTop('g-fade', 'fade_entity', 'grid');
+    bindTop('g-tap-fade', 'tap_sky_toggles_fade', 'grid');
     bindTop('e-enabled', 'enabled', 'easter_eggs');
     bindTop('e-chance', 'chance', 'easter_eggs');
     bindTop('e-cool', 'cooldown_hours', 'easter_eggs');
@@ -1099,6 +1127,38 @@ class WeatherSceneryCardEditor extends HTMLElement {
       });
       host.appendChild(ed);
     }
+  }
+
+  async _mountPanelSetup() {
+    const host = this.shadowRoot?.querySelector('#panel-setup-host');
+    if (!host) return;
+    if (!customElements.get('weather-scenery-panel-setup')) {
+      host.innerHTML = '<div class="sec"><div class="hint">Loading Panel Setup…</div></div>';
+      try {
+        const url = new URL('./weather-scenery-panel-setup.js?v=2.6.1', import.meta.url);
+        await import(url.href);
+      } catch (err) {
+        console.error('weather-scenery-panel-setup load failed', err);
+        host.innerHTML = '<div class="sec"><div class="hint">Failed to load Panel Setup module.</div></div>';
+        return;
+      }
+      if (this._editorTab !== 'panel') return;
+    }
+    if (!this._panelSetupEl || !(this._panelSetupEl instanceof customElements.get('weather-scenery-panel-setup'))) {
+      const el = document.createElement('weather-scenery-panel-setup');
+      el.addEventListener('panel-setup-changed', (ev) => {
+        ev.stopPropagation();
+        const ps = ev.detail?.panel_setup || {};
+        if (Object.keys(ps).length) this._config.panel_setup = ps;
+        else delete this._config.panel_setup;
+        this._emit();
+      });
+      this._panelSetupEl = el;
+    }
+    this._panelSetupEl.hass = this._hass;
+    this._panelSetupEl.lovelace = this._lovelace;
+    this._panelSetupEl.config = this._config;
+    host.replaceChildren(this._panelSetupEl);
   }
 }
 
