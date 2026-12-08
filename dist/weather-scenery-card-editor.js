@@ -44,29 +44,39 @@ class WeatherSceneryCardEditor extends HTMLElement {
     this.attachShadow({ mode: 'open' });
     this._config = {};
     this._hass = null;
+    this._lovelace = null;
     this._bp = 'panel';
     this._selectedIdx = 0;
     this._drag = null;
     this._previewBox = null;
     this._activePreviewPreset = 'live';
+    this._pickingCard = false;
   }
 
   connectedCallback() {
     const pCfg = this._pendingConfig;
     const pHass = this._pendingHass;
+    const pLl = this._pendingLovelace;
     if (Object.prototype.hasOwnProperty.call(this, 'setConfig')) delete this.setConfig;
     if (Object.prototype.hasOwnProperty.call(this, 'hass')) delete this.hass;
+    if (Object.prototype.hasOwnProperty.call(this, 'lovelace')) delete this.lovelace;
     delete this._pendingConfig;
     delete this._pendingHass;
+    delete this._pendingLovelace;
     if (pHass) this._hass = pHass;
+    if (pLl) this._lovelace = pLl;
     if (pCfg) this.setConfig(pCfg);
   }
 
   disconnectedCallback() {
-    if (this._activePreviewPreset !== 'live') {
-      this._activePreviewPreset = 'live';
-      window.dispatchEvent(new CustomEvent('wsp-preview', { detail: { preset: 'live' } }));
-    }
+    this._activePreviewPreset = 'live';
+    window.dispatchEvent(new CustomEvent('wsp-preview', { detail: { preset: 'live', bp: '' } }));
+  }
+
+  set lovelace(lovelace) {
+    this._lovelace = lovelace;
+    const inner = this.shadowRoot?.querySelector('#inner-card-host > *');
+    if (inner) inner.lovelace = lovelace;
   }
 
   setConfig(config) {
@@ -88,6 +98,8 @@ class WeatherSceneryCardEditor extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    const inner = this.shadowRoot?.querySelector('#inner-card-host > *');
+    if (inner) inner.hass = hass;
     if (first) this._render();
   }
 
@@ -546,7 +558,13 @@ class WeatherSceneryCardEditor extends HTMLElement {
         </div>
       `;
     } else if (tType === 'card') {
-      specificHtml = `<div class="hint">Embedded custom HA card (${esc(t.card?.type || 'yaml')}). Edit its inner card options in the YAML tab.</div>`;
+      specificHtml = `
+        <div class="checks" style="justify-content:space-between;align-items:center;">
+          <label class="chk"><input type="checkbox" class="t-chk" data-k="glass" ${t.glass ? 'checked' : ''} /> Frosted Glass Frame</label>
+          <button type="button" class="btn" id="pick-ha-card-btn">${t.card && !this._pickingCard ? 'Change HA Card' : 'Cancel Picker'}</button>
+        </div>
+        <div id="inner-card-host" style="margin-top:10px;border:1px solid var(--divider-color,rgba(255,255,255,0.14));border-radius:10px;padding:8px;background:rgba(0,0,0,0.16);"></div>
+      `;
     } else {
       specificHtml = `
         <div class="row">
@@ -607,6 +625,7 @@ class WeatherSceneryCardEditor extends HTMLElement {
         this._bp = btn.dataset.bp;
         this._drag = null;
         this._previewBox = null;
+        window.dispatchEvent(new CustomEvent('wsp-preview', { detail: { bp: this._bp } }));
         this._render();
       });
     });
@@ -812,6 +831,15 @@ class WeatherSceneryCardEditor extends HTMLElement {
 
     const tile = this._config.tiles[this._selectedIdx];
     if (tile) {
+      r.querySelector('#pick-ha-card-btn')?.addEventListener('click', () => {
+        this._pickingCard = !this._pickingCard;
+        this._render();
+      });
+
+      if ((tile.type || 'button') === 'card') {
+        this._mountInnerCardEditor(tile);
+      }
+
       r.querySelectorAll('.t-in').forEach((el) => {
         el.addEventListener('change', (ev) => {
           const k = el.dataset.k;
@@ -821,6 +849,9 @@ class WeatherSceneryCardEditor extends HTMLElement {
           if (k === 'type' && v === 'weather_hud') {
             tile.fade = false;
             tile.show_date = true;
+          }
+          if (k === 'type' && v === 'card' && !tile.card) {
+            this._pickingCard = true;
           }
           this._emit();
           if (k === 'type' || k === 'name') this._render();
@@ -902,6 +933,51 @@ class WeatherSceneryCardEditor extends HTMLElement {
     bindTop('e-cool', 'cooldown_hours', 'easter_eggs');
     bindTop('e-wake', 'wake_entity', 'easter_eggs');
     bindTop('e-party', 'party_entity', 'easter_eggs');
+  }
+
+  async _mountInnerCardEditor(tile) {
+    const host = this.shadowRoot?.querySelector('#inner-card-host');
+    if (!host) return;
+    host.innerHTML = '';
+
+    const showPicker = !tile.card || this._pickingCard;
+    if (showPicker) {
+      if (!customElements.get('hui-card-picker')) {
+        try {
+          const helpers = await window.loadCardHelpers?.();
+          const vs = helpers?.createCardElement({ type: 'vertical-stack', cards: [] });
+          if (vs?.constructor?.getConfigElement) await vs.constructor.getConfigElement();
+        } catch (_) {}
+      }
+      const picker = document.createElement('hui-card-picker');
+      picker.hass = this._hass;
+      picker.lovelace = this._lovelace || { config: { views: [] } };
+      picker.addEventListener('config-changed', (ev) => {
+        ev.stopPropagation();
+        const picked = ev.detail?.config;
+        if (!picked) return;
+        tile.card = picked;
+        if (!tile.name || tile.name === 'New Widget') {
+          tile.name = String(picked.type || 'Card').replace(/^custom:/, '');
+        }
+        this._pickingCard = false;
+        this._emit();
+        this._render();
+      });
+      host.appendChild(picker);
+    } else {
+      const ed = document.createElement('hui-card-element-editor');
+      ed.hass = this._hass;
+      ed.lovelace = this._lovelace || { config: { views: [] } };
+      ed.value = tile.card;
+      ed.addEventListener('config-changed', (ev) => {
+        ev.stopPropagation();
+        if (!ev.detail?.config) return;
+        tile.card = ev.detail.config;
+        this._emit();
+      });
+      host.appendChild(ed);
+    }
   }
 }
 

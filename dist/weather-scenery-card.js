@@ -142,10 +142,19 @@ class WeatherSceneryCard extends HTMLElement {
     this._tileRecords = [];
     this._lastWeatherCond = 'sunny';
     this._previewPreset = '';
+    this._previewBp = '';
     this._onPreviewEvent = (ev) => {
       const detail = ev?.detail || {};
       if (detail.egg) {
         this.triggerEasterEgg(detail.egg);
+      }
+      if (detail.bp !== undefined) {
+        const nextBp = ['panel', 'tablet', 'desktop'].includes(detail.bp) ? detail.bp : '';
+        if (nextBp !== this._previewBp) {
+          this._previewBp = nextBp;
+          this._buildGrid();
+          this._updateGridStates();
+        }
       }
       if (detail.preset !== undefined) {
         this._previewPreset = detail.preset === 'live' ? '' : String(detail.preset || '');
@@ -163,13 +172,19 @@ class WeatherSceneryCard extends HTMLElement {
     if (!customElements.get('weather-scenery-card-editor')) {
       el._pendingConfig = null;
       el._pendingHass = null;
+      el._pendingLovelace = null;
       el.setConfig = (cfg) => { el._pendingConfig = cfg; };
       Object.defineProperty(el, 'hass', {
         configurable: true,
         set(h) { el._pendingHass = h; },
         get() { return el._pendingHass; },
       });
-      const url = new URL('./weather-scenery-card-editor.js?v=2.4.0', import.meta.url);
+      Object.defineProperty(el, 'lovelace', {
+        configurable: true,
+        set(l) { el._pendingLovelace = l; },
+        get() { return el._pendingLovelace; },
+      });
+      const url = new URL('./weather-scenery-card-editor.js?v=2.5.0', import.meta.url);
       import(url.href).catch((err) => console.error('weather-scenery-card-editor load failed', err));
     }
     return el;
@@ -304,6 +319,7 @@ class WeatherSceneryCard extends HTMLElement {
   }
 
   _resolveBreakpoint(width) {
+    if (this._previewBp) return this._previewBp;
     const locked = this._config.grid?.lock_breakpoint;
     if (locked) return locked;
     return width <= 540 ? 'panel' : width <= 920 ? 'tablet' : 'desktop';
