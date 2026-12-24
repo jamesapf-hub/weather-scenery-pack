@@ -1809,7 +1809,7 @@ class WeatherSceneryCard extends HTMLElement {
 
     let scene = 'day_sunny';
     if (previewForceScene) scene = previewForceScene;
-    else if (m === 12 && (d === 24 || d === 25)) scene = 'event_christmas';
+    else if (m === 12 && (d === 24 || d === 25) && night) scene = 'event_christmas';
     else if (m === 10 && d >= 28 && d <= 31 && night) scene = 'event_halloween';
     else if (dawn) scene = 'day_dawn';
     else if (dusk) scene = 'day_dusk';

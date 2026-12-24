@@ -14,7 +14,7 @@ A composable, minimalist flat-vector **5-layer live weather scenery pack** inspi
 
 ## Atmosphere Layers (`v2.1`)
 
-1. **Backdrops (`scenes/480x480/` & `scenes/hires/`)** — Cloudless time-of-day hills (`day_dawn`, `day_sunny`, `day_dusk`, `night_clear`) plus static weather fallbacks (`day_partlycloudy`, `day_cloudy`, `day_rainy`, `night_cloudy`, `night_rainy`, `night_snow_fog`), Autumn (`season_autumn`), and Special Events (`event_christmas` for Dec 24–25, `event_halloween`, plus optional static `event_newyear`).
+1. **Backdrops (`scenes/480x480/` & `scenes/hires/`)** — Cloudless time-of-day hills (`day_dawn`, `day_sunny`, `day_dusk`, `night_clear`) plus static weather fallbacks (`day_partlycloudy`, `day_cloudy`, `day_rainy`, `night_cloudy`, `night_rainy`, `night_snow_fog`), Autumn (`season_autumn`), and Special Events (`event_christmas` for Dec 24–25 nights, `event_halloween`, plus optional static `event_newyear`).
 2. **Celestial Layer (`celestial/sun.svg` & `moons/`)**:
    - Daytime: `sun.svg` arcs from sunrise → solar noon → sunset with peak height scaled by live solar elevation.
    - Nighttime: **30-day lunar phases** (`moons/daily/day_00.svg` – `day_29.svg`) + **8 named fallbacks** (`moons/named/`), arcing smoothly across the night sky with optional Southern Hemisphere orientation flip.

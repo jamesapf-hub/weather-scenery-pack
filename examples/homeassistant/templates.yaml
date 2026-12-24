@@ -14,7 +14,7 @@
       {% set dawn = (-6 <= elev <= 8) and rising %}
       {% set dusk = (-6 <= elev <= 8) and not rising %}
       {% set cond = states('weather.home') %}
-      {% if m == 12 and d in [24, 25] %}
+      {% if m == 12 and d in [24, 25] and night %}
         /local/weather_scenes/event_christmas.jpg
       {% elif m == 10 and 28 <= d <= 31 and night %}
         /local/weather_scenes/event_halloween.jpg
