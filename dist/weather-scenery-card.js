@@ -168,6 +168,9 @@ class WeatherSceneryCard extends HTMLElement {
     this._pinnedDefaultPanel = false;
     this._localFaded = false;
     this._offlineWarmScheduled = false;
+    this._hassTimer = null;
+    this._hassBootstrapped = false;
+    this._backdropFadeTimer = null;
   }
 
   static getConfigElement() {
@@ -276,8 +279,23 @@ class WeatherSceneryCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._maybeAutoPinDefaultPanel(hass);
+    if (!this._hassBootstrapped) {
+      this._hassBootstrapped = true;
+      this._applyHassUpdate();
+      return;
+    }
+    if (!this._hassTimer) {
+      this._hassTimer = window.setTimeout(() => {
+        this._hassTimer = null;
+        this._applyHassUpdate();
+      }, 150);
+    }
+  }
+
+  _applyHassUpdate() {
+    if (!this._hass) return;
     this._tileRecords.forEach((rec) => {
-      if (rec.cardEl) rec.cardEl.hass = hass;
+      if (rec.cardEl) rec.cardEl.hass = this._hass;
     });
     this._updateGridStates();
     this._render();
@@ -354,6 +372,14 @@ class WeatherSceneryCard extends HTMLElement {
     this._stopLightning();
     this._stopMeteorBoost();
     this._clearEasterTimers();
+    if (this._hassTimer) {
+      window.clearTimeout(this._hassTimer);
+      this._hassTimer = null;
+    }
+    if (this._backdropFadeTimer) {
+      window.clearTimeout(this._backdropFadeTimer);
+      this._backdropFadeTimer = null;
+    }
     if (this._clockTimer) {
       window.clearInterval(this._clockTimer);
       this._clockTimer = null;
@@ -455,16 +481,16 @@ class WeatherSceneryCard extends HTMLElement {
         .stars { top: 0; left: 0; width: 100%; height: 46%; background-size: 100% 100%; background-repeat: no-repeat; z-index: 2; animation: wspTwinkle 5.5s ease-in-out infinite; }
         .meteor { top: 0; left: 0; width: 100%; height: 46%; background-size: 100% 100%; background-repeat: no-repeat; z-index: 2; animation: wspMeteor 18s linear infinite; }
         .meteor.boost { animation-duration: 6s; }
-        .aurora { top: 0; left: 0; width: 100%; height: 50%; background-size: 100% 100%; background-repeat: no-repeat; z-index: 2; mix-blend-mode: screen; animation: wspAurora 14s ease-in-out infinite; }
-        .clouds { background-size: max(480px, 55%) 50%, max(480px, 55%) 50%; background-repeat: repeat-x, repeat-x; -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%); z-index: 2; transition: opacity 0.6s ease, filter 0.6s ease; animation: wspClouds 64s linear infinite; }
+        .aurora { top: 0; left: -5%; width: 110%; height: 56%; background-size: 100% 100%; background-repeat: no-repeat; -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%); z-index: 2; mix-blend-mode: screen; transition: opacity 0.8s ease, filter 0.8s ease; animation: wspAurora 16s ease-in-out infinite; }
+        .clouds { top: 0; left: -50%; right: auto; bottom: auto; width: 200%; height: 52%; background-size: 25% 100%, 25% 100%; background-position: 0 8px, 12% 26px; background-repeat: repeat-x, repeat-x; -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%); z-index: 2; transition: opacity 0.6s ease, filter 0.6s ease; animation: wspClouds 64s linear infinite; }
         .trees { width: 100%; height: 100%; object-fit: cover; object-position: ${aspect === '16:9' ? '50% 76%' : '50% 50%'}; z-index: 3; transition: filter 0.5s ease; }
         .trees.sway { transform-origin: bottom center; animation: wspSway 4.8s ease-in-out infinite; }
-        .precip { background-size: 50% 50%; background-repeat: repeat; z-index: 4; }
+        .precip { inset: -240px -24px 0 -24px; background-size: 240px 240px; background-repeat: repeat; z-index: 4; }
         .rain { animation: wspRain 0.85s linear infinite; }
         .snow { animation: wspSnow 6.2s linear infinite; }
         .hail { animation: wspHail 0.55s linear infinite; }
-        .wind { top: 0; height: 55%; background-size: 100% 100%; background-repeat: repeat-x; z-index: 4; animation: wspWind 6.5s linear infinite; }
-        .leaves { background-size: 100% 100%; background-repeat: repeat-x; z-index: 4; animation: wspWind 7.5s linear infinite; }
+        .wind { top: 0; left: -100%; right: auto; bottom: auto; width: 200%; height: 55%; background-size: 50% 100%; background-repeat: repeat-x; z-index: 4; animation: wspWind 6.5s linear infinite; }
+        .leaves { top: 0; left: -100%; right: auto; bottom: auto; width: 200%; height: 100%; background-size: 50% 100%; background-repeat: repeat-x; z-index: 4; animation: wspWind 7.5s linear infinite; }
         .fireflies { z-index: 3; mix-blend-mode: screen; animation: wspFireflies 4.2s ease-in-out infinite; }
         .birds { top: 0; height: 46%; background-size: 100% 100%; background-repeat: no-repeat; z-index: 2; animation: wspBirds 26s linear infinite; }
         .fw-burst { position: absolute; pointer-events: none; z-index: 2; mix-blend-mode: screen; animation: wspFirework 1.85s cubic-bezier(0.16, 0.84, 0.38, 1) forwards; }
@@ -747,21 +773,21 @@ class WeatherSceneryCard extends HTMLElement {
           box-sizing: border-box;
         }
 
-        @keyframes wspClouds { 0% { background-position: 0% 8px, -33% 26px; } 100% { background-position: 100% 8px, 167% 26px; } }
+        @keyframes wspClouds { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(-25%, 0, 0); } }
         @keyframes wspTwinkle { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
         @keyframes wspMeteor { 0% { opacity: 0; transform: translate3d(52%, -32%, 0); } 5% { opacity: 1; } 14% { opacity: 0.85; transform: translate3d(-46%, 30%, 0); } 16%, 100% { opacity: 0; transform: translate3d(-46%, 30%, 0); } }
         @keyframes wspAurora { 0%, 100% { opacity: 0.72; transform: translateX(-2%) scaleY(1); } 50% { opacity: 0.96; transform: translateX(2%) scaleY(1.06); } }
-        @keyframes wspRain { 0% { background-position: 0 0; } 100% { background-position: -36px 240px; } }
-        @keyframes wspSnow { 0% { background-position: 0 0; } 50% { background-position: 14px 120px; } 100% { background-position: -6px 240px; } }
-        @keyframes wspHail { 0% { background-position: 0 0; } 100% { background-position: -44px 240px; } }
-        @keyframes wspWind { 0% { background-position: -100% 0; } 100% { background-position: 200% 0; } }
+        @keyframes wspRain { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(0, 240px, 0); } }
+        @keyframes wspSnow { 0% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(12px, 120px, 0); } 100% { transform: translate3d(0, 240px, 0); } }
+        @keyframes wspHail { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(0, 240px, 0); } }
+        @keyframes wspWind { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(50%, 0, 0); } }
         @keyframes wspSway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(0.45deg); } }
         @keyframes wspFireflies { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.98; } }
         @keyframes wspBirds { 0% { opacity: 0; transform: translateX(-18%); } 10%, 88% { opacity: 0.78; } 100% { opacity: 0; transform: translateX(22%); } }
         @keyframes wspFirework { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.14); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); } 65% { opacity: 0.92; transform: translate(-50%, -44%) scale(1.06); } 100% { opacity: 0; transform: translate(-50%, -34%) scale(1.16); } }
         @keyframes wspBolt { 0% { opacity: 0; } 12% { opacity: 1; } 24% { opacity: 0.25; } 36% { opacity: 0.96; } 100% { opacity: 0; } }
         @keyframes wspFlash { 0% { opacity: 0; } 12% { opacity: 0.92; } 34% { opacity: 0.4; } 100% { opacity: 0; } }
-        @keyframes wspParty { 0%, 100% { opacity: 0.25; filter: hue-rotate(0deg); } 50% { opacity: 0.55; filter: hue-rotate(45deg); } }
+        @keyframes wspParty { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.55; } }
         @keyframes wspUfo { 0% { opacity: 0; transform: translate3d(-120%, 6%, 0) scale(0.75); } 16% { opacity: 1; transform: translate3d(210%, 0%, 0) scale(1); } 48% { opacity: 1; transform: translate3d(235%, 2%, 0) scale(1.04); } 66% { opacity: 1; transform: translate3d(220%, -2%, 0) scale(1); } 100% { opacity: 0; transform: translate3d(680%, -18%, 0) scale(0.5); } }
         @keyframes wspFlyLeft { 0% { opacity: 0; transform: translate3d(420%, 8%, 0); } 8%, 90% { opacity: 0.96; } 100% { opacity: 0; transform: translate3d(-140%, -14%, 0); } }
         @keyframes wspFlyRight { 0% { opacity: 0; transform: translate3d(-130%, 6%, 0); } 8%, 90% { opacity: 0.94; } 100% { opacity: 0; transform: translate3d(480%, -10%, 0); } }
@@ -772,9 +798,30 @@ class WeatherSceneryCard extends HTMLElement {
         @keyframes wspKite { 0% { opacity: 0; transform: translate3d(-20%, 24%, 0) rotate(-6deg); } 15% { opacity: 0.92; } 50% { transform: translate3d(18%, -10%, 0) rotate(8deg); } 85% { opacity: 0.92; } 100% { opacity: 0; transform: translate3d(38%, 12%, 0) rotate(-4deg); } }
         @keyframes wspFadeHold { 0% { opacity: 0; } 12%, 85% { opacity: 0.94; } 100% { opacity: 0; } }
         @keyframes wspRiseSoft { 0% { opacity: 0; transform: translateY(14%); } 15%, 84% { opacity: 0.90; } 100% { opacity: 0; transform: translateY(-16%); } }
+        .stage.motion-paused .layer,
+        .stage.motion-paused .layer * {
+          animation-play-state: paused !important;
+          will-change: auto !important;
+        }
+        .stage.motion-paused .aurora,
+        .stage.motion-paused .fireflies,
+        .stage.motion-paused .party-tint {
+          mix-blend-mode: normal !important;
+        }
+        @media (max-width: 540px) {
+          .clouds { -webkit-mask-image: none; mask-image: none; }
+          .tile-btn, .tile-light, .tile-climate, .tile-media, .tile-card-wrap.glass, .tl-pill {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            box-shadow: 0 4px 12px rgba(2, 6, 23, 0.28);
+          }
+          .tile-btn { background: rgba(15, 23, 42, 0.68); }
+          .tile-light { background: linear-gradient(155deg, rgba(30, 41, 59, 0.78) 0%, rgba(15, 23, 42, 0.88) 100%); }
+          .tile-light.party { background: linear-gradient(145deg, rgba(147, 51, 234, 0.72) 0%, rgba(219, 39, 119, 0.56) 100%); }
+        }
       </style>
       <div class="stage">
-        <img class="layer backdrop backdrop-prev" alt="" />
+        <img class="layer backdrop backdrop-prev" alt="" style="display:none" />
         <img class="layer backdrop backdrop-cur" alt="" />
         <div class="layer vignette"></div>
         <div class="layer twilight"></div>
@@ -1795,15 +1842,29 @@ class WeatherSceneryCard extends HTMLElement {
     const previewFullMoon = prev ? prev.fullMoon : false;
 
     const auroraState = this._config.aurora_entity ? this._hass.states[this._config.aurora_entity] : null;
-    const kp = auroraState ? Number(auroraState.state || 0) : 0;
+    const auroraRaw = auroraState ? String(auroraState.state || '').trim().toLowerCase() : '';
+    const auroraNum = Number(auroraRaw);
+    let auroraLevel = 0;
+    if (auroraRaw === 'red') auroraLevel = 3;
+    else if (auroraRaw === 'amber') auroraLevel = 2;
+    else if (auroraRaw === 'yellow') auroraLevel = 1;
+    else if (Number.isFinite(auroraNum)) {
+      if (auroraNum >= 7) auroraLevel = 3;
+      else if (auroraNum >= 6) auroraLevel = 2;
+      else if (auroraNum >= 5) auroraLevel = 1;
+      else if (auroraNum >= 1 && auroraNum <= 3) auroraLevel = Math.round(auroraNum);
+    }
     const partyOn = Boolean(
       this._config.easter_eggs.party_entity &&
       this._hass.states[this._config.easter_eggs.party_entity]?.state === 'on'
     );
 
-    const night = elev < -6;
-    const dawn = elev >= -6 && elev <= 8 && rising;
-    const dusk = elev >= -6 && elev <= 8 && !rising;
+    const hasPrecip = ['rainy', 'pouring', 'lightning', 'lightning-rainy', 'snowy', 'snowy-rainy', 'hail', 'fog'].includes(cond);
+    const heavyCloud = hasPrecip || cov >= 60 || cond === 'cloudy';
+    const nightThreshold = heavyCloud ? -1.5 : -3.5;
+    const night = elev < nightThreshold;
+    const dawn = elev >= nightThreshold && elev <= 8 && rising;
+    const dusk = elev >= nightThreshold && elev <= 8 && !rising;
     const lunarNum = previewFullMoon ? 15 : computeLunarDayNumber(now);
     const fullMoon = lunarNum >= 14 && lunarNum <= 16;
 
@@ -1816,7 +1877,6 @@ class WeatherSceneryCard extends HTMLElement {
     else if (night) scene = 'night_clear';
 
     const eventScene = scene.startsWith('event_');
-    const hasPrecip = ['rainy', 'pouring', 'lightning', 'lightning-rainy', 'snowy', 'snowy-rainy', 'hail', 'fog'].includes(cond);
     const clearSky = cov < 45 && !hasPrecip;
     const rainbowOn = !night && !eventScene && elev > 5 && elev < 42 && cond === 'rainy' && cov < 60;
     const isBirthday = isBirthdayDate(now, this._config.easter_eggs.birthdays);
@@ -1842,7 +1902,14 @@ class WeatherSceneryCard extends HTMLElement {
     const precipInfo = prev
       ? { tier: previewTier || 'moderate', label: prev.label || getWeatherLabel(cond), rate: null }
       : this._getPrecipInfo(cond);
-    const renderKey = `${scene}|${cond}|${precipInfo.tier}|${precipInfo.label}|${Math.round(temp)}|${Math.round(cov)}|${Math.round(elev)}|${Math.round(az)}|${kp}|${h}|${partyOn}|${activeEggKey}|${this._previewPreset}`;
+    const stageEl = this._root;
+    if (stageEl) {
+      const bpNow = this._resolveBreakpoint(this._stageWidth || 480);
+      const wakeEntity = this._config.easter_eggs?.wake_entity;
+      const wakeOff = Boolean(wakeEntity && (this._hass.states[wakeEntity]?.state || 'off') === 'off');
+      stageEl.classList.toggle('motion-paused', bpNow === 'panel' && wakeOff && !partyOn);
+    }
+    const renderKey = `${scene}|${cond}|${precipInfo.tier}|${precipInfo.label}|${Math.round(temp)}|${Math.round(cov)}|${Math.round(elev)}|${Math.round(az)}|${auroraLevel}|${h}|${partyOn}|${activeEggKey}|${this._previewPreset}`;
     if (renderKey === this._lastRenderKey) return;
     this._lastRenderKey = renderKey;
 
@@ -1851,15 +1918,28 @@ class WeatherSceneryCard extends HTMLElement {
     const prevEl = this._root.querySelector('.backdrop-prev');
     const curEl = this._root.querySelector('.backdrop-cur');
 
+    if (this._backdropFadeTimer) {
+      window.clearTimeout(this._backdropFadeTimer);
+      this._backdropFadeTimer = null;
+    }
     if (this._currentBackdropSrc && this._currentBackdropSrc !== nextSrc) {
+      prevEl.style.display = 'block';
       prevEl.src = this._currentBackdropSrc;
       curEl.style.opacity = '0';
       curEl.src = nextSrc;
       void curEl.offsetWidth;
       curEl.style.opacity = '1';
+      this._backdropFadeTimer = window.setTimeout(() => {
+        this._backdropFadeTimer = null;
+        if (prevEl) {
+          prevEl.style.display = 'none';
+          prevEl.removeAttribute('src');
+        }
+      }, 900);
     } else {
       curEl.src = nextSrc;
-      prevEl.src = nextSrc;
+      prevEl.style.display = 'none';
+      prevEl.removeAttribute('src');
     }
     this._currentBackdropSrc = nextSrc;
 
@@ -1892,7 +1972,7 @@ class WeatherSceneryCard extends HTMLElement {
       } else {
         moonEl.style.filter = 'drop-shadow(0 0 14px rgba(210, 232, 255, 0.88))';
       }
-    } else if (!eventScene && !['rainy', 'pouring', 'lightning', 'lightning-rainy'].includes(cond)) {
+    } else if (!eventScene && elev > 0 && !['rainy', 'pouring', 'lightning', 'lightning-rainy'].includes(cond)) {
       moonEl.style.display = 'none';
       sunEl.style.display = 'block';
       sunEl.src = this._asset('celestial/sun.svg');
@@ -1937,9 +2017,19 @@ class WeatherSceneryCard extends HTMLElement {
     }
 
     const auroraEl = this._root.querySelector('.aurora');
-    if ((night && kp >= 5 && cov < 65 && !hasPrecip) || partyOn) {
+    if (night && auroraLevel >= 1 && cov < 75 && !hasPrecip) {
       auroraEl.style.display = 'block';
-      auroraEl.style.backgroundImage = `url('${this._asset('effects/aurora.svg')}')`;
+      auroraEl.style.backgroundImage = `url('${this._asset('effects/aurora.svg?v=3')}')`;
+      if (auroraLevel >= 3) {
+        auroraEl.style.opacity = '1';
+        auroraEl.style.filter = 'saturate(1.32) brightness(1.08)';
+      } else if (auroraLevel === 2) {
+        auroraEl.style.opacity = '0.88';
+        auroraEl.style.filter = 'saturate(1.18)';
+      } else {
+        auroraEl.style.opacity = '0.58';
+        auroraEl.style.filter = 'saturate(1.0)';
+      }
     } else {
       auroraEl.style.display = 'none';
     }
